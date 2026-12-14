@@ -181,10 +181,6 @@ public class RS435LoginProtocol implements LoginProtocol {
                     Player.localPlayerId += MovedStatics.gameServerSocket.read();
                     MovedStatics.isLocalPlayerMember = MovedStatics.gameServerSocket.read();
 
-                    // A release tells the server which version it is, so an outdated one can be told to update
-                    if (Configuration.isRelease()) {
-                        OutgoingPackets.sendMessage(new ClientReleaseOutboundMessage(Configuration.RELEASE_VERSION));
-                    }
 
                     /**
                      * read the header for a map region packet, to be used in the next stage
@@ -222,6 +218,13 @@ public class RS435LoginProtocol implements LoginProtocol {
                         }
 
                         handler.handle(message);
+
+                        // A release tells the server which version it is, so an outdated one can be told to update.
+                        // Only now: setConfigToDefaults above empties the outgoing buffer, and a message dropped there
+                        // has already taken its step of the cipher, which puts every later message out of step.
+                        if (Configuration.isRelease()) {
+                            OutgoingPackets.sendMessage(new ClientReleaseOutboundMessage(Configuration.RELEASE_VERSION));
+                        }
                     }
                 } else {
                     unsuccessfulAttemptCount++;
