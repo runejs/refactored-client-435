@@ -6,6 +6,7 @@ import org.runejs.client.cache.media.TypeFace;
 import org.runejs.client.cache.media.gameInterface.GameInterface;
 import org.runejs.client.cache.media.gameInterface.GameInterfaceArea;
 import org.runejs.client.cache.media.gameInterface.GameInterfaceType;
+import org.runejs.client.cache.media.gameInterface.InterfaceModelType;
 import org.runejs.client.frame.ChatBox;
 import org.runejs.client.frame.ScreenController;
 
@@ -145,6 +146,9 @@ public final class Widgets {
             }
             if (component.itemId > 0 && component.if3) {
                 json.put("itemId", component.itemId);
+            } else if (component.modelType == InterfaceModelType.ITEM) {
+                // A picture of an item, such as the one beside the text in an item dialogue.
+                json.put("itemId", component.modelId);
             }
             if (component.type == GameInterfaceType.INVENTORY && component.invSlotObjId != null) {
                 json.put("items", items());
