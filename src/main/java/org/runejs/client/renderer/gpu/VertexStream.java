@@ -6,8 +6,12 @@ import java.nio.ByteBuffer;
 
 /**
  * A growable, native vertex buffer in the layout the scene shader reads: position (3 floats), colour (4 unsigned
- * bytes), texture coordinates (2 floats) and texture layer (1 int), 28 bytes per vertex. Untextured vertices
- * carry an RGB colour and a layer of -1; textured ones carry the shade in the red channel instead.
+ * bytes), texture coordinates (2 floats), texture layer and decal level (2 shorts), 28 bytes per vertex. Untextured
+ * vertices carry an RGB colour and a layer of -1; textured ones carry the shade in the red channel instead.
+ *
+ * The decal level settles ties between coplanar faces: the software renderer paints a model's faces in order of
+ * their priority and a wall decoration after its wall, so a face with a higher decal level is drawn a hair nearer
+ * than one it lies flat on.
  */
 public final class VertexStream {
     public static final int STRIDE = 28;
@@ -36,13 +40,21 @@ public final class VertexStream {
      * @param rgba 0xAARRGGBB; alpha 255 is opaque
      */
     public void put(float x, float y, float z, int rgba, float u, float v, int texture) {
+        put(x, y, z, rgba, u, v, texture, 0);
+    }
+
+    /**
+     * @param rgba  0xAARRGGBB; alpha 255 is opaque
+     * @param decal how many steps nearer than plain geometry the face is drawn, to win ties it wins by painter's order
+     */
+    public void put(float x, float y, float z, int rgba, float u, float v, int texture, int decal) {
         if (buffer.remaining() < STRIDE) {
             grow();
         }
         buffer.putFloat(x).putFloat(y).putFloat(z);
         buffer.put((byte) (rgba >> 16)).put((byte) (rgba >> 8)).put((byte) rgba).put((byte) (rgba >>> 24));
         buffer.putFloat(u).putFloat(v);
-        buffer.putInt(texture);
+        buffer.putShort((short) texture).putShort((short) decal);
         vertexCount++;
     }
 

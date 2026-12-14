@@ -3,13 +3,24 @@ package org.runejs.client.renderer.gpu;
 import org.runejs.client.media.Rasterizer3D;
 import org.runejs.client.media.renderable.Model;
 
+import java.util.Arrays;
+
 /**
  * Turns a lit {@link Model} into world-space triangles in the shader's vertex layout. The face types, colours and
  * texture mapping follow {@code Model.method823}: type 0 is Gouraud shaded, 1 flat, 2 textured Gouraud and 3
  * textured flat, with the texture placed by the three vertices of its mapping triangle.
+ *
+ * The software renderer paints a model's faces in priority order ({@code Model.method815}), and models use that to
+ * lay details flat on a surface: the crosses on a carpet, the pattern on a rug. Faces are therefore emitted in
+ * priority order and each priority above the model's lowest is drawn one decal level nearer, so that the detail
+ * wins the depth test against the face it lies on instead of fighting it.
  */
 final class ModelEmitter {
+    private static final int PRIORITIES = 256;
+
     private final boolean[] referencedTextures;
+    private final int[] priorityCounts = new int[PRIORITIES];
+    private int[] faceOrder = new int[4096];
 
     private int[] worldX = new int[4096];
     private int[] worldY = new int[4096];
@@ -36,6 +47,14 @@ final class ModelEmitter {
      * @param north    world north coordinate of the model origin
      */
     void emit(Model model, int rotation, int x, int height, int north, VertexStream opaque, VertexStream alpha) {
+        emit(model, rotation, x, height, north, 0, opaque, alpha);
+    }
+
+    /**
+     * @param decal the decal level of the model's lowest priority faces; a wall decoration is drawn one level above
+     *              the wall it hangs on, as the software renderer paints it after the wall
+     */
+    void emit(Model model, int rotation, int x, int height, int north, int decal, VertexStream opaque, VertexStream alpha) {
         int vertexCount = model.vertexCount;
         if (worldX.length < vertexCount) {
             worldX = new int[vertexCount];
@@ -65,7 +84,11 @@ final class ModelEmitter {
         int[] types = model.triangleDrawType;
         int[] alphas = model.triangleAlphaValues;
         int[] hsl2rgb = Rasterizer3D.hsl2rgb;
-        for (int face = 0; face < model.triangleCount; face++) {
+        int[] priorities = model.trianglePriorities;
+        int lowestPriority = orderFaces(model);
+        for (int index = 0; index < model.triangleCount; index++) {
+            int face = faceOrder[index];
+            int faceDecal = priorities == null ? decal : decal + (priorities[face] & 0xff) - lowestPriority;
             int type = types == null ? 0 : types[face];
             if (type == -1) {
                 continue;
@@ -85,41 +108,76 @@ final class ModelEmitter {
                     putColoured(out, a, b, c,
                             hsl2rgb[model.triangleHSLA[face] & 0xffff] | alphaBits,
                             hsl2rgb[model.triangleHSLB[face] & 0xffff] | alphaBits,
-                            hsl2rgb[model.triangleHSLC[face] & 0xffff] | alphaBits);
+                            hsl2rgb[model.triangleHSLC[face] & 0xffff] | alphaBits, faceDecal);
                     break;
                 case 1: {
                     int colour = hsl2rgb[model.triangleHSLA[face] & 0xffff] | alphaBits;
-                    putColoured(out, a, b, c, colour, colour, colour);
+                    putColoured(out, a, b, c, colour, colour, colour, faceDecal);
                     break;
                 }
                 case 2:
                     putTextured(model, out, face, type >> 2, a, b, c,
-                            model.triangleHSLA[face], model.triangleHSLB[face], model.triangleHSLC[face], alphaBits);
+                            model.triangleHSLA[face], model.triangleHSLB[face], model.triangleHSLC[face], alphaBits, faceDecal);
                     break;
                 default:
                     putTextured(model, out, face, type >> 2, a, b, c,
-                            model.triangleHSLA[face], model.triangleHSLA[face], model.triangleHSLA[face], alphaBits);
+                            model.triangleHSLA[face], model.triangleHSLA[face], model.triangleHSLA[face], alphaBits, faceDecal);
                     break;
             }
         }
     }
 
-    private void putColoured(VertexStream out, int a, int b, int c, int colourA, int colourB, int colourC) {
-        out.put(worldX[a], worldY[a], worldZ[a], colourA, 0f, 0f, -1);
-        out.put(worldX[b], worldY[b], worldZ[b], colourB, 0f, 0f, -1);
-        out.put(worldX[c], worldY[c], worldZ[c], colourC, 0f, 0f, -1);
+    /**
+     * Fills {@link #faceOrder} with the model's faces, lowest priority first and in model order within a priority,
+     * and returns the lowest priority.
+     */
+    private int orderFaces(Model model) {
+        int count = model.triangleCount;
+        if (faceOrder.length < count) {
+            faceOrder = new int[count];
+        }
+        int[] priorities = model.trianglePriorities;
+        if (priorities == null) {
+            for (int face = 0; face < count; face++) {
+                faceOrder[face] = face;
+            }
+            return 0;
+        }
+        Arrays.fill(priorityCounts, 0);
+        int lowest = PRIORITIES;
+        for (int face = 0; face < count; face++) {
+            int priority = priorities[face] & 0xff;
+            priorityCounts[priority]++;
+            lowest = Math.min(lowest, priority);
+        }
+        int start = 0;
+        for (int priority = 0; priority < PRIORITIES; priority++) {
+            int faces = priorityCounts[priority];
+            priorityCounts[priority] = start;
+            start += faces;
+        }
+        for (int face = 0; face < count; face++) {
+            faceOrder[priorityCounts[priorities[face] & 0xff]++] = face;
+        }
+        return lowest;
+    }
+
+    private void putColoured(VertexStream out, int a, int b, int c, int colourA, int colourB, int colourC, int decal) {
+        out.put(worldX[a], worldY[a], worldZ[a], colourA, 0f, 0f, -1, decal);
+        out.put(worldX[b], worldY[b], worldZ[b], colourB, 0f, 0f, -1, decal);
+        out.put(worldX[c], worldY[c], worldZ[c], colourC, 0f, 0f, -1, decal);
     }
 
     /**
      * The texture's origin sits on vertex P, its u axis runs along P to M and its v axis along P to N; every
      * vertex of the face gets the coordinates that express it in that basis.
      */
-    private void putTextured(Model model, VertexStream out, int face, int mapping, int a, int b, int c, int shadeA, int shadeB, int shadeC, int alphaBits) {
+    private void putTextured(Model model, VertexStream out, int face, int mapping, int a, int b, int c, int shadeA, int shadeB, int shadeC, int alphaBits, int decal) {
         int texture = model.triangleColorValues[face];
         markTexture(texture);
         if (model.texturedTrianglePointsX == null || mapping >= model.texturedTrianglePointsX.length) {
             int colour = alphaBits | 0x808080;
-            putColoured(out, a, b, c, colour, colour, colour);
+            putColoured(out, a, b, c, colour, colour, colour, decal);
             return;
         }
         int p = model.texturedTrianglePointsX[mapping];
@@ -141,14 +199,14 @@ final class ModelEmitter {
         if (lengthSquared == 0.0) {
             lengthSquared = 1.0;
         }
-        putTexturedVertex(model, out, a, px, py, pz, e1x, e1y, e1z, e2x, e2y, e2z, nx, ny, nz, lengthSquared, shadeA, alphaBits, texture);
-        putTexturedVertex(model, out, b, px, py, pz, e1x, e1y, e1z, e2x, e2y, e2z, nx, ny, nz, lengthSquared, shadeB, alphaBits, texture);
-        putTexturedVertex(model, out, c, px, py, pz, e1x, e1y, e1z, e2x, e2y, e2z, nx, ny, nz, lengthSquared, shadeC, alphaBits, texture);
+        putTexturedVertex(model, out, a, px, py, pz, e1x, e1y, e1z, e2x, e2y, e2z, nx, ny, nz, lengthSquared, shadeA, alphaBits, texture, decal);
+        putTexturedVertex(model, out, b, px, py, pz, e1x, e1y, e1z, e2x, e2y, e2z, nx, ny, nz, lengthSquared, shadeB, alphaBits, texture, decal);
+        putTexturedVertex(model, out, c, px, py, pz, e1x, e1y, e1z, e2x, e2y, e2z, nx, ny, nz, lengthSquared, shadeC, alphaBits, texture, decal);
     }
 
     private void putTexturedVertex(Model model, VertexStream out, int vertex, double px, double py, double pz,
                                    double e1x, double e1y, double e1z, double e2x, double e2y, double e2z,
-                                   double nx, double ny, double nz, double lengthSquared, int shade, int alphaBits, int texture) {
+                                   double nx, double ny, double nz, double lengthSquared, int shade, int alphaBits, int texture, int decal) {
         double dx = model.verticesX[vertex] - px;
         double dy = model.verticesY[vertex] - py;
         double dz = model.verticesZ[vertex] - pz;
@@ -161,6 +219,6 @@ final class ModelEmitter {
         double vz = e1x * dy - e1y * dx;
         float u = (float) ((ux * nx + uy * ny + uz * nz) / lengthSquared);
         float v = (float) ((vx * nx + vy * ny + vz * nz) / lengthSquared);
-        out.put(worldX[vertex], worldY[vertex], worldZ[vertex], alphaBits | ((shade & 0xff) << 16), u, v, texture);
+        out.put(worldX[vertex], worldY[vertex], worldZ[vertex], alphaBits | ((shade & 0xff) << 16), u, v, texture, decal);
     }
 }
