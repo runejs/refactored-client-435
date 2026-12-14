@@ -371,6 +371,8 @@ public final class Perception {
         interfaces.put("chatbox", nullIfUnset(GameInterface.chatboxInterfaceId));
         interfaces.put("fullscreen", nullIfUnset(GameInterface.fullscreenInterfaceId));
         interfaces.put("dialogue", nullIfUnset(ChatBox.dialogueId));
+        // The walkable overlay over the game view (a fade, a minigame's status): the game goes on under it
+        interfaces.put("walkable", nullIfUnset(GameInterface.walkableWidgetId));
         interfaces.put("currentTab", Game.currentTabId);
         interfaces.put("tabs", Game.tabWidgetIds);
         return interfaces;
