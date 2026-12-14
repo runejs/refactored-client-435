@@ -20,6 +20,7 @@ import static org.lwjgl.opengl.GL13.glActiveTexture;
 import static org.lwjgl.opengl.GL15.*;
 import static org.lwjgl.opengl.GL20.glUniform1f;
 import static org.lwjgl.opengl.GL20.glUniform1i;
+import static org.lwjgl.opengl.GL20.glUniform3f;
 import static org.lwjgl.opengl.GL20.glUniformMatrix4fv;
 import static org.lwjgl.opengl.GL30.*;
 
@@ -47,6 +48,7 @@ public final class GpuSceneRenderer {
     private GlContext context;
     private ShaderProgram program;
     private int uniformViewProjection;
+    private int uniformCamera;
     private int uniformFogStart;
     private int uniformFogEnd;
 
@@ -125,6 +127,7 @@ public final class GpuSceneRenderer {
         System.out.println("GPU renderer: " + glGetString(GL_RENDERER) + ", OpenGL " + glGetString(GL_VERSION));
         program = new ShaderProgram(Shaders.VERTEX, Shaders.FRAGMENT);
         uniformViewProjection = program.uniform("uViewProjection");
+        uniformCamera = program.uniform("uCamera");
         uniformFogStart = program.uniform("uFogStart");
         uniformFogEnd = program.uniform("uFogEnd");
         program.use();
@@ -180,6 +183,7 @@ public final class GpuSceneRenderer {
 
         program.use();
         glUniformMatrix4fv(uniformViewProjection, false, matrix);
+        glUniform3f(uniformCamera, position.x, position.z, position.y);
         float fogEnd = fog ? drawDistanceTiles * 128f : 0f;
         glUniform1f(uniformFogStart, fogEnd * 0.7f);
         glUniform1f(uniformFogEnd, fogEnd);

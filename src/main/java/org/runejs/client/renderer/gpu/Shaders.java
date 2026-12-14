@@ -15,6 +15,19 @@ final class Shaders {
      */
     private static final String DECAL_STEP = "1.9073486e-6";
 
+    /**
+     * How far, in world units, a wall decoration is lifted off its wall for the depth test. The software renderer
+     * paints a wall decoration after its wall whatever their depths, and the cache places some of them inside the
+     * wall: Camelot's are pushed 16 units off a tile edge onto walls 32 thick, so their fronts sit 4 units behind
+     * the wall's face and their backs 16. The vertex is moved along the ray to the camera, which leaves it where it
+     * was on screen, by as much as lifts it this far along its outward direction.
+     */
+    private static final String WALL_DECORATION_LIFT = "16.0";
+    /**
+     * The most a wall decoration is moved toward the camera, which bounds the lift on walls seen almost edge on.
+     */
+    private static final String WALL_DECORATION_MAX_PULL = "64.0";
+
     static final String VERTEX = ""
             + "#version 330 core\n"
             + "layout(location = 0) in vec3 aPosition;\n"
@@ -22,14 +35,26 @@ final class Shaders {
             + "layout(location = 2) in vec2 aUv;\n"
             + "layout(location = 3) in ivec2 aTexture;\n"
             + "uniform mat4 uViewProjection;\n"
+            + "uniform vec3 uCamera;\n"
             + "out vec4 vColour;\n"
             + "out vec2 vUv;\n"
             + "flat out int vTexture;\n"
             + "out float vDepth;\n"
             + "void main() {\n"
-            + "    vec4 clip = uViewProjection * vec4(aPosition, 1.0);\n"
+            + "    int decal = aTexture.y & 0xffff;\n"
+            + "    vec3 position = aPosition;\n"
+            + "    if ((decal & " + VertexStream.WALL_DECORATION + ") != 0) {\n"
+            + "        float angle = float(decal >> 8) * (6.28318531 / 256.0);\n"
+            + "        vec3 outward = vec3(cos(angle), 0.0, -sin(angle));\n"
+            + "        vec3 toCamera = normalize(uCamera - aPosition);\n"
+            + "        float facing = dot(toCamera, outward);\n"
+            + "        if (facing > 0.0) {\n"
+            + "            position += toCamera * min(" + WALL_DECORATION_LIFT + " / facing, " + WALL_DECORATION_MAX_PULL + ");\n"
+            + "        }\n"
+            + "    }\n"
+            + "    vec4 clip = uViewProjection * vec4(position, 1.0);\n"
             + "    gl_Position = clip;\n"
-            + "    gl_Position.z -= float(aTexture.y) * " + DECAL_STEP + " * clip.w;\n"
+            + "    gl_Position.z -= float(decal & " + VertexStream.DECAL_LEVELS + ") * " + DECAL_STEP + " * clip.w;\n"
             + "    vColour = aColour;\n"
             + "    vUv = aUv;\n"
             + "    vTexture = aTexture.x;\n"

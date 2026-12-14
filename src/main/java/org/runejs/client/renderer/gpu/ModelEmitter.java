@@ -51,8 +51,7 @@ final class ModelEmitter {
     }
 
     /**
-     * @param decal the decal level of the model's lowest priority faces; a wall decoration is drawn one level above
-     *              the wall it hangs on, as the software renderer paints it after the wall
+     * @param decal the decal level of the model's lowest priority faces, with any {@link VertexStream} decal flags
      */
     void emit(Model model, int rotation, int x, int height, int north, int decal, VertexStream opaque, VertexStream alpha) {
         int vertexCount = model.vertexCount;
@@ -88,7 +87,8 @@ final class ModelEmitter {
         int lowestPriority = orderFaces(model);
         for (int index = 0; index < model.triangleCount; index++) {
             int face = faceOrder[index];
-            int faceDecal = priorities == null ? decal : decal + (priorities[face] & 0xff) - lowestPriority;
+            int faceDecal = priorities == null ? decal
+                    : decal + Math.min(VertexStream.DECAL_LEVELS - 1, (priorities[face] & 0xff) - lowestPriority);
             int type = types == null ? 0 : types[face];
             if (type == -1) {
                 continue;

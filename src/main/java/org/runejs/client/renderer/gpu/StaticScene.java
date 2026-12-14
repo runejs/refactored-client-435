@@ -122,12 +122,17 @@ final class StaticScene {
         if (decoration != null) {
             int face = decoration.face;
             if ((decoration.configBits & 0x300) == 0) {
-                decoration.gpu = uploadModel(decoration.renderable, face, decoration.x, decoration.z, decoration.y);
+                decoration.gpu = uploadModel(decoration.renderable, face, decoration.x, decoration.z, decoration.y,
+                        VertexStream.wallDecorationDecal(face));
             } else {
-                decoration.gpu = uploadModel(decoration.renderable, face * 512 + 256,
-                        decoration.x + SceneRenderer.WALL_DECORATION_INSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_INSET_Y[face]);
-                decoration.gpuOutset = uploadModel(decoration.renderable, face * 512 + 1280 & 0x7ff,
-                        decoration.x + SceneRenderer.WALL_DECORATION_OUTSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_OUTSET_Y[face]);
+                int inset = face * 512 + 256;
+                int outset = face * 512 + 1280 & 0x7ff;
+                decoration.gpu = uploadModel(decoration.renderable, inset,
+                        decoration.x + SceneRenderer.WALL_DECORATION_INSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_INSET_Y[face],
+                        VertexStream.wallDecorationDecal(inset));
+                decoration.gpuOutset = uploadModel(decoration.renderable, outset,
+                        decoration.x + SceneRenderer.WALL_DECORATION_OUTSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_OUTSET_Y[face],
+                        VertexStream.wallDecorationDecal(outset));
             }
         }
         FloorDecoration floor = tile.floorDecoration;
@@ -148,11 +153,15 @@ final class StaticScene {
      * actors) and is streamed by the traversal instead.
      */
     private StaticRange uploadModel(Renderable renderable, int rotation, int x, int height, int north) {
+        return uploadModel(renderable, rotation, x, height, north, 0);
+    }
+
+    private StaticRange uploadModel(Renderable renderable, int rotation, int x, int height, int north, int decal) {
         if (!(renderable instanceof Model)) {
             return null;
         }
         StaticRange range = begin();
-        emitter.emit((Model) renderable, rotation, x, height, north, opaque, alpha);
+        emitter.emit((Model) renderable, rotation, x, height, north, decal, opaque, alpha);
         return end(range);
     }
 

@@ -121,14 +121,17 @@ final class GpuSceneTraversal {
         if (decoration != null) {
             int face = decoration.face;
             if ((decoration.configBits & 0x300) == 0) {
-                element(decoration.renderable, face, decoration.x, decoration.z, decoration.y, decoration.hash, decoration.gpu);
+                element(decoration.renderable, face, decoration.x, decoration.z, decoration.y, decoration.hash, decoration.gpu,
+                        VertexStream.wallDecorationDecal(face));
             } else {
-                element(decoration.renderable, face * 512 + 256,
+                int inset = face * 512 + 256;
+                int outset = face * 512 + 1280 & 0x7ff;
+                element(decoration.renderable, inset,
                         decoration.x + SceneRenderer.WALL_DECORATION_INSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_INSET_Y[face],
-                        decoration.hash, decoration.gpu);
-                element(decoration.renderable, face * 512 + 1280 & 0x7ff,
+                        decoration.hash, decoration.gpu, VertexStream.wallDecorationDecal(inset));
+                element(decoration.renderable, outset,
                         decoration.x + SceneRenderer.WALL_DECORATION_OUTSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_OUTSET_Y[face],
-                        decoration.hash, decoration.gpuOutset);
+                        decoration.hash, decoration.gpuOutset, VertexStream.wallDecorationDecal(outset));
             }
         }
         FloorDecoration floor = tile.floorDecoration;
@@ -160,6 +163,10 @@ final class GpuSceneTraversal {
      * @param north  world north coordinate of the model origin
      */
     private void element(Renderable renderable, int modelRotation, int x, int height, int north, int hash, StaticRange range) {
+        element(renderable, modelRotation, x, height, north, hash, range, 0);
+    }
+
+    private void element(Renderable renderable, int modelRotation, int x, int height, int north, int hash, StaticRange range, int decal) {
         if (renderable == null) {
             return;
         }
@@ -181,7 +188,7 @@ final class GpuSceneTraversal {
             model.hitTestFaces(hash);
         }
         if (range == null) {
-            emitter.emit(model, modelRotation, x, height, north, opaque, alpha);
+            emitter.emit(model, modelRotation, x, height, north, decal, opaque, alpha);
         }
     }
 
