@@ -1022,7 +1022,7 @@ public class GameInterface extends CachedNode {
                         int containerId = itemSelectedWidgetId & 0xFFFF;
 
                         OutgoingPackets.sendMessage(
-                            new UseItemOnPlayerOutboundMessage(
+                            new UseItemOnNPCOutboundMessage(
                                 itemSelectedItemId,
                                 widgetId,
                                 containerId,
