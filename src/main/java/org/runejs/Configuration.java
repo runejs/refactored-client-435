@@ -8,21 +8,79 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileWriter;
+import java.io.InputStream;
 import java.math.BigInteger;
 import java.util.HashMap;
 import java.util.Map;
 
 public class Configuration {
     /**
-     * Where the client configuration lives. Defaults to the user's home directory; the system property
-     * {@code runejs.client.config} points a headless or test client at a configuration of its own.
+     * What a release jar was built for ({@code ./gradlew releaseJar -PserverAddress=...}): its name, the server it
+     * plays on and that server's display name, read from the jar's {@code /release.yaml}. Null in a development
+     * build. The server it names always wins over a config file, so a teammate's client cannot drift elsewhere.
+     */
+    static final Map<String, Object> RELEASE = loadRelease();
+
+    /** A release keeps its config and cache in a folder of its own, {@code ~/.runejs/<name>}. */
+    static final String releaseFolder = RELEASE == null ? null
+            : System.getProperty("user.home") + File.separator + ".runejs" + File.separator + RELEASE.get("name");
+
+    /**
+     * Where the client configuration lives. Defaults to the user's home directory, or the release's folder; the
+     * system property {@code runejs.client.config} points a headless or test client at a configuration of its own.
      */
     static final String clientConfigPath = System.getProperty("runejs.client.config",
-            System.getProperty("user.home") + File.separator + "client-435.conf.yaml");
+            releaseFolder != null ? releaseFolder + File.separator + "client.conf.yaml"
+                    : System.getProperty("user.home") + File.separator + "client-435.conf.yaml");
+
+    private static Map<String, Object> loadRelease() {
+        try (InputStream release = Configuration.class.getResourceAsStream("/release.yaml")) {
+            return release == null ? null : (Map<String, Object>) new Yaml().load(release);
+        } catch (Exception e) {
+            System.out.println("Unable to read the release settings in this jar.");
+            return null;
+        }
+    }
+
+    /**
+     * Applies what the release was built with. Before the config file is read it sets the defaults a first run
+     * writes (the release's own cache folder, a GPU renderer on macOS, no stored credentials); after, it puts the
+     * server back, whatever the file says.
+     */
+    private static void applyRelease(boolean defaults) {
+        if (RELEASE == null) {
+            return;
+        }
+        if (defaults) {
+            new File(releaseFolder).mkdirs();
+            CACHE_NAME = releaseFolder + File.separator + "cache";
+            USE_STATIC_DETAILS = false;
+            GPU_RENDERER = System.getProperty("os.name", "").toLowerCase().contains("mac");
+        }
+        final Map<String, Object> net = getOrDefaultMap(RELEASE, "net");
+        SERVER_ADDRESS = String.valueOf(net.get("address"));
+        GAME_PORT = getOrDefault(net, "game_port", GAME_PORT);
+        SERVER_DISPLAY_NAME = getOrDefault(RELEASE, "serverDisplayName", SERVER_DISPLAY_NAME);
+    }
 
 
     public static void read() {
+        applyRelease(true);
+        try {
+            readFile();
+        } finally {
+            applyRelease(false);
+        }
+    }
+
+    private static void readFile() {
         final File configFile = new File(clientConfigPath);
+        if (!configFile.exists()) {
+            // A first run: write the defaults where the player can find and change them.
+            System.out.println("No client config yet; writing the defaults to " + clientConfigPath);
+            writeDefaultConfig();
+            return;
+        }
         try {
             final Yaml yaml = new Yaml();
             final FileInputStream inputStream = new FileInputStream(configFile);

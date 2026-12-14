@@ -34,6 +34,53 @@ jar {
     }
 }
 
+/*
+ * A client for teammates, with the server baked in:
+ *
+ *   ./gradlew releaseJar -PserverAddress=game.example.org [-PreleaseName=camelot] [-PserverName="RuneJS Camelot"] [-PgamePort=43594]
+ *
+ * gives build/release/runejs-<releaseName>.jar. It plays only on that server, keeps its config and cache in
+ * ~/.runejs/<releaseName>, downloads the cache from the server on its first run, and needs Java 8 or later.
+ */
+def releaseName = (project.findProperty('releaseName') ?: 'runejs').toString()
+def releaseResources = layout.buildDirectory.dir('release-resources')
+
+tasks.register('releaseConfig') {
+    def address = project.findProperty('serverAddress')
+    def display = (project.findProperty('serverName') ?: 'RuneJS').toString()
+    def port = (project.findProperty('gamePort') ?: '43594').toString()
+    inputs.property('release', "${releaseName}|${address}|${display}|${port}")
+    outputs.dir releaseResources
+    doLast {
+        if (!address) {
+            throw new GradleException('Name the server the release plays on: ./gradlew releaseJar -PserverAddress=<host>')
+        }
+        if (!(releaseName ==~ /[a-z0-9_-]+/) || !(port ==~ /\d+/)) {
+            throw new GradleException('releaseName is lower-case letters, digits, - and _; gamePort is a number')
+        }
+        def file = releaseResources.get().file('release.yaml').asFile
+        file.parentFile.mkdirs()
+        def quoted = { String value -> '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"' }
+        file.text = "name: ${releaseName}\nserverDisplayName: ${quoted(display)}\nnet:\n  address: ${quoted(address.toString())}\n  game_port: ${port}\n"
+    }
+}
+
+tasks.register('releaseJar', Jar) {
+    dependsOn 'releaseConfig', configurations.runtimeClasspath
+    archiveFileName = "runejs-${releaseName}.jar"
+    destinationDirectory = layout.buildDirectory.dir('release')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/INDEX.LIST'
+    manifest {
+        attributes("MAIN-CLASS": application.mainClass.get())
+    }
+    from sourceSets.main.output
+    from releaseResources
+    from {
+        configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) }
+    }
+}
+
 ext {
     lwjglVersion = '3.3.6'
     lwjglNatives = ['natives-macos-arm64', 'natives-macos', 'natives-linux', 'natives-windows']
