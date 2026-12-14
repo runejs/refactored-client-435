@@ -9,7 +9,6 @@ import org.runejs.client.scene.Scene;
 import org.runejs.client.scene.camera.Camera;
 import org.runejs.client.scene.camera.CameraRotation;
 
-import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
 import static org.lwjgl.opengl.GL11.*;
@@ -211,25 +210,38 @@ public final class GpuSceneRenderer {
         glActiveTexture(GL_TEXTURE0);
         textures.refresh(emitter.referencedTextures());
         textures.bind();
+        upload(dynamicOpaqueVbo, dynamicOpaque);
+        upload(dynamicAlphaVbo, dynamicAlpha);
 
-        // Ground first, pushed back a little so that models lying flat on it win, as they do in painter's order.
+        // Each level is drawn a little nearer than the one below it, so that where they touch (the top of a wall
+        // and the floor resting on it) the upper level wins, as it does in painter's order. Within a level the
+        // ground is drawn a little further than its models, so that a model lying flat on it (a rug, a ripple)
+        // wins the same way.
         glEnable(GL_POLYGON_OFFSET_FILL);
-        glPolygonOffset(1f, 2f);
-        staticScene.drawTerrain();
-        if (extendedTerrain != null) {
-            extendedTerrain.draw();
+        for (int level = 0; level < StaticScene.LEVELS; level++) {
+            levelOffset(level, true);
+            staticScene.drawTerrain(level);
+            if (level == 0 && extendedTerrain != null) {
+                extendedTerrain.draw();
+            }
         }
-        glDisable(GL_POLYGON_OFFSET_FILL);
-        staticScene.drawOpaque();
-        drawStream(dynamicOpaqueVao, dynamicOpaqueVbo, dynamicOpaque);
+        for (int level = 0; level < StaticScene.LEVELS; level++) {
+            levelOffset(level, false);
+            staticScene.drawOpaque(level);
+            drawLevel(dynamicOpaqueVao, traversal.opaqueLevelStart, level);
+        }
 
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(false);
-        staticScene.drawAlpha();
-        drawStream(dynamicAlphaVao, dynamicAlphaVbo, dynamicAlpha);
+        for (int level = 0; level < StaticScene.LEVELS; level++) {
+            levelOffset(level, false);
+            staticScene.drawAlpha(level);
+            drawLevel(dynamicAlphaVao, traversal.alphaLevelStart, level);
+        }
         glDepthMask(true);
         glDisable(GL_BLEND);
+        glDisable(GL_POLYGON_OFFSET_FILL);
 
         long readbackStarted = System.nanoTime();
         readback.clear();
@@ -258,17 +270,34 @@ public final class GpuSceneRenderer {
         }
     }
 
-    private static void drawStream(int vao, int vbo, VertexStream stream) {
+    /**
+     * The depth offset of a level's ground or models: two steps nearer per level above the ground floor, and the
+     * ground one step further than the models standing on it. A step is one polygon-offset unit of slope and two of
+     * depth resolution, enough to settle faces that touch or are coplanar.
+     */
+    private static void levelOffset(int level, boolean ground) {
+        int steps = (ground ? 1 : 0) - 2 * level;
+        glPolygonOffset(steps, 2 * steps);
+    }
+
+    private static void upload(int vbo, VertexStream stream) {
         if (stream.isEmpty()) {
             return;
         }
-        ByteBuffer data = stream.upload();
         glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferData(GL_ARRAY_BUFFER, data, GL_STREAM_DRAW);
-        glBindVertexArray(vao);
-        glDrawArrays(GL_TRIANGLES, 0, stream.vertexCount());
-        glBindVertexArray(0);
+        glBufferData(GL_ARRAY_BUFFER, stream.upload(), GL_STREAM_DRAW);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
+    }
+
+    private static void drawLevel(int vao, int[] levelStart, int level) {
+        int first = levelStart[level];
+        int count = levelStart[level + 1] - first;
+        if (count <= 0) {
+            return;
+        }
+        glBindVertexArray(vao);
+        glDrawArrays(GL_TRIANGLES, first, count);
+        glBindVertexArray(0);
     }
 
     private void ensureFramebuffer(int width, int height) {

@@ -19,6 +19,8 @@ import org.runejs.client.scene.tile.SceneTile;
 import org.runejs.client.scene.tile.Wall;
 import org.runejs.client.scene.tile.WallDecoration;
 
+import java.util.Arrays;
+
 /**
  * The per-frame walk over the scene when the GPU draws it. The depth buffer settles what is in front, so this walk
  * does none of the software renderer's ordering or occlusion work; it visits every tile on a drawn level, far to
@@ -28,6 +30,13 @@ import org.runejs.client.scene.tile.WallDecoration;
  */
 final class GpuSceneTraversal {
     private final ModelEmitter emitter;
+
+    /**
+     * Where each level's streamed triangles begin in the opaque and translucent streams; the entry after the last
+     * level is where they end. Levels are walked in order, so each level's triangles are one run.
+     */
+    final int[] opaqueLevelStart = new int[StaticScene.LEVELS + 1];
+    final int[] alphaLevelStart = new int[StaticScene.LEVELS + 1];
 
     private final int[] screenX = new int[6];
     private final int[] screenY = new int[6];
@@ -57,7 +66,11 @@ final class GpuSceneTraversal {
         int sizeX = scene.mapSizeX;
         int sizeY = scene.mapSizeY;
         int reach = Math.max(sizeX, sizeY);
+        Arrays.fill(opaqueLevelStart, 0);
+        Arrays.fill(alphaLevelStart, 0);
         for (int z = scene.plane; z < scene.mapSizeZ; z++) {
+            opaqueLevelStart[z] = opaque.vertexCount();
+            alphaLevelStart[z] = alpha.vertexCount();
             SceneTile[][] tiles = scene.tileArray[z];
             for (int dx = -reach; dx <= 0; dx++) {
                 int westX = cameraTileX + dx;
@@ -90,6 +103,10 @@ final class GpuSceneTraversal {
                     }
                 }
             }
+        }
+        for (int level = scene.mapSizeZ; level <= StaticScene.LEVELS; level++) {
+            opaqueLevelStart[level] = opaque.vertexCount();
+            alphaLevelStart[level] = alpha.vertexCount();
         }
         scene.clicked = false;
     }
