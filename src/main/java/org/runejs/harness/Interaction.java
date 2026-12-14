@@ -196,6 +196,13 @@ public final class Interaction {
             hover(screenX, screenY);
             List<MenuRow> menu = currentMenu();
             List<MenuRow> own = rowsFor(ref, menu);
+            if (own.isEmpty() && ref.kind == EntityRef.Kind.WIDGET) {
+                // A layer the client hides until hovered (a scroll's close button) is shown from the hover the
+                // previous frame recorded, so the first frame under the mouse only reveals it; the second offers it
+                hover(screenX, screenY);
+                menu = currentMenu();
+                own = rowsFor(ref, menu);
+            }
             last = new Hover(screenX, screenY, menu, own);
             if (!own.isEmpty()) {
                 return last;
