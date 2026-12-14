@@ -16,8 +16,9 @@ import java.util.Map;
 public class Configuration {
     /**
      * What a release jar was built for ({@code ./gradlew releaseJar -PserverAddress=...}): its name, the server it
-     * plays on and that server's display name, read from the jar's {@code /release.yaml}. Null in a development
-     * build. The server it names always wins over a config file, so a teammate's client cannot drift elsewhere.
+     * plays on, that server's display name and, when the server has its own key, its RSA modulus: read from the
+     * jar's {@code /release.yaml}. Null in a development build. These always win over a config file, so a
+     * teammate's client cannot drift to another server or key.
      */
     static final Map<String, Object> RELEASE = loadRelease();
 
@@ -61,6 +62,10 @@ public class Configuration {
         SERVER_ADDRESS = String.valueOf(net.get("address"));
         GAME_PORT = getOrDefault(net, "game_port", GAME_PORT);
         SERVER_DISPLAY_NAME = getOrDefault(RELEASE, "serverDisplayName", SERVER_DISPLAY_NAME);
+        final Map<String, Object> rsa = getOrDefaultMap(RELEASE, "rsa");
+        if (rsa.get("rsaModulus") != null) {
+            RSA_MODULUS = new BigInteger(String.valueOf(rsa.get("rsaModulus")));
+        }
     }
 
 

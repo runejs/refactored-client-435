@@ -38,6 +38,7 @@ jar {
  * A client for teammates, with the server baked in:
  *
  *   ./gradlew releaseJar -PserverAddress=game.example.org [-PreleaseName=camelot] [-PserverName="RuneJS Camelot"] [-PgamePort=43594]
+ *       [-PrsaModulus=<the server's rsaMod, when it has its own key>]
  *
  * gives build/release/runejs-<releaseName>.jar. It plays only on that server, keeps its config and cache in
  * ~/.runejs-<releaseName>, downloads the cache from the server on its first run, and needs Java 8 or later.
@@ -49,19 +50,21 @@ tasks.register('releaseConfig') {
     def address = project.findProperty('serverAddress')
     def display = (project.findProperty('serverName') ?: 'RuneJS').toString()
     def port = (project.findProperty('gamePort') ?: '43594').toString()
-    inputs.property('release', "${releaseName}|${address}|${display}|${port}")
+    def modulus = (project.findProperty('rsaModulus') ?: '').toString()
+    inputs.property('release', "${releaseName}|${address}|${display}|${port}|${modulus}")
     outputs.dir releaseResources
     doLast {
         if (!address) {
             throw new GradleException('Name the server the release plays on: ./gradlew releaseJar -PserverAddress=<host>')
         }
-        if (!(releaseName ==~ /[a-z0-9_-]+/) || !(port ==~ /\d+/)) {
-            throw new GradleException('releaseName is lower-case letters, digits, - and _; gamePort is a number')
+        if (!(releaseName ==~ /[a-z0-9_-]+/) || !(port ==~ /\d+/) || !(modulus ==~ /\d*/)) {
+            throw new GradleException('releaseName is lower-case letters, digits, - and _; gamePort and rsaModulus are numbers')
         }
         def file = releaseResources.get().file('release.yaml').asFile
         file.parentFile.mkdirs()
         def quoted = { String value -> '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"' }
-        file.text = "name: ${releaseName}\nserverDisplayName: ${quoted(display)}\nnet:\n  address: ${quoted(address.toString())}\n  game_port: ${port}\n"
+        file.text = "name: ${releaseName}\nserverDisplayName: ${quoted(display)}\nnet:\n  address: ${quoted(address.toString())}\n  game_port: ${port}\n" +
+                (modulus ? "rsa:\n  rsaModulus: \"${modulus}\"\n" : '')
     }
 }
 
