@@ -109,6 +109,7 @@ public class RuneJS435PacketCodec extends MessagePacketCodec {
 
         // misc
         register(ClickFlashingTabIconOutboundMessage.class, new ClickFlashingTabIconMessageEncoder());
+        register(ClientReleaseOutboundMessage.class, new ClientReleaseMessageEncoder());
     }
 
     private void registerDecoders() {

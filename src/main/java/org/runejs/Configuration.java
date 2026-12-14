@@ -34,6 +34,17 @@ public class Configuration {
             releaseFolder != null ? releaseFolder + File.separator + "client.conf.yaml"
                     : System.getProperty("user.home") + File.separator + "client-435.conf.yaml");
 
+    /**
+     * The release's version, sent to the server after login so it can turn away a client that is too old; 0, and
+     * never sent, in a development build. Bump it whenever a change needs players to update.
+     */
+    public static int RELEASE_VERSION = 0;
+
+    /** Whether this is a release build, made for one server by {@code ./gradlew releaseJar}. */
+    public static boolean isRelease() {
+        return RELEASE != null;
+    }
+
     private static Map<String, Object> loadRelease() {
         try (InputStream release = Configuration.class.getResourceAsStream("/release.yaml")) {
             return release == null ? null : (Map<String, Object>) new Yaml().load(release);
@@ -62,6 +73,7 @@ public class Configuration {
         SERVER_ADDRESS = String.valueOf(net.get("address"));
         GAME_PORT = getOrDefault(net, "game_port", GAME_PORT);
         SERVER_DISPLAY_NAME = getOrDefault(RELEASE, "serverDisplayName", SERVER_DISPLAY_NAME);
+        RELEASE_VERSION = getOrDefault(RELEASE, "version", RELEASE_VERSION);
         final Map<String, Object> rsa = getOrDefaultMap(RELEASE, "rsa");
         if (rsa.get("rsaModulus") != null) {
             RSA_MODULUS = new BigInteger(String.valueOf(rsa.get("rsaModulus")));

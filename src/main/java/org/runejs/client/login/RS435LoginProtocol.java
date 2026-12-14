@@ -10,6 +10,7 @@ import org.runejs.client.io.Buffer;
 import org.runejs.client.language.English;
 import org.runejs.client.language.Native;
 import org.runejs.client.media.VertexNormal;
+import org.runejs.client.message.outbound.misc.ClientReleaseOutboundMessage;
 import org.runejs.client.media.renderable.actor.Player;
 import org.runejs.client.message.InboundMessage;
 import org.runejs.client.message.handler.MessageHandler;
@@ -179,6 +180,11 @@ public class RS435LoginProtocol implements LoginProtocol {
                     Player.localPlayerId <<= 8;
                     Player.localPlayerId += MovedStatics.gameServerSocket.read();
                     MovedStatics.isLocalPlayerMember = MovedStatics.gameServerSocket.read();
+
+                    // A release tells the server which version it is, so an outdated one can be told to update
+                    if (Configuration.isRelease()) {
+                        OutgoingPackets.sendMessage(new ClientReleaseOutboundMessage(Configuration.RELEASE_VERSION));
+                    }
 
                     /**
                      * read the header for a map region packet, to be used in the next stage
