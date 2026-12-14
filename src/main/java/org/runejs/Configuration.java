@@ -21,9 +21,9 @@ public class Configuration {
      */
     static final Map<String, Object> RELEASE = loadRelease();
 
-    /** A release keeps its config and cache in a folder of its own, {@code ~/.runejs/<name>}. */
+    /** A release keeps its config and cache in a folder of its own, {@code ~/.runejs-<name>}. */
     static final String releaseFolder = RELEASE == null ? null
-            : System.getProperty("user.home") + File.separator + ".runejs" + File.separator + RELEASE.get("name");
+            : System.getProperty("user.home") + File.separator + ".runejs-" + RELEASE.get("name");
 
     /**
      * Where the client configuration lives. Defaults to the user's home directory, or the release's folder; the

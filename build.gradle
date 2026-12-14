@@ -40,7 +40,7 @@ jar {
  *   ./gradlew releaseJar -PserverAddress=game.example.org [-PreleaseName=camelot] [-PserverName="RuneJS Camelot"] [-PgamePort=43594]
  *
  * gives build/release/runejs-<releaseName>.jar. It plays only on that server, keeps its config and cache in
- * ~/.runejs/<releaseName>, downloads the cache from the server on its first run, and needs Java 8 or later.
+ * ~/.runejs-<releaseName>, downloads the cache from the server on its first run, and needs Java 8 or later.
  */
 def releaseName = (project.findProperty('releaseName') ?: 'runejs').toString()
 def releaseResources = layout.buildDirectory.dir('release-resources')
