@@ -109,6 +109,8 @@ public final class HarnessCommands {
                 return interaction.clickMinimap(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
             case "say":
                 return interaction.say(Json.stringValue(request, "text"));
+            case "key":
+                return key(Json.intValue(request, "code", -1), Json.intValue(request, "down", 0) != 0);
             case "screenshot":
                 return screenshot(Json.stringValue(request, "path"));
             case "animation":
@@ -132,6 +134,21 @@ public final class HarnessCommands {
             default:
                 return Json.error("Unknown op: " + op);
         }
+    }
+
+    /**
+     * Holds a key down or lets it go, by the client's own key code (81 is shift): what the client reads when it
+     * handles a click, such as an admin's shift-click on the minimap, which sends a move command instead of a walk.
+     */
+    private Map<String, Object> key(int code, boolean down) {
+        if (code < 0 || code >= MovedStatics.obfuscatedKeyStatus.length) {
+            throw new IllegalArgumentException("no key code " + code);
+        }
+        MovedStatics.obfuscatedKeyStatus[code] = down;
+        Map<String, Object> result = Json.object();
+        result.put("code", code);
+        result.put("down", down);
+        return result;
     }
 
     private Map<String, Object> status() throws IOException {
