@@ -94,6 +94,12 @@ public class LoginScreen {
 
     private static final boolean SHOW_CREATE_ACCOUNT = false;
 
+    /**
+     * The area the login screen's parts cover, at its offset.
+     */
+    private static final int LOGIN_SCREEN_WIDTH = 765;
+    private static final int LOGIN_SCREEN_HEIGHT = 503;
+
     private static int offsetX = 0;
     private static int offsetY = 0;
 
@@ -121,8 +127,7 @@ public class LoginScreen {
     public static void recalculateOffsets() {
         if (ScreenController.frameMode == ScreenMode.RESIZABLE) {
             int drawWidth = ScreenController.drawWidth;
-            int loginScreenWidth = 765; // Original login screen width
-            offsetX = (drawWidth - loginScreenWidth) / 2;
+            offsetX = (drawWidth - LOGIN_SCREEN_WIDTH) / 2;
             // Y offset remains 0 to keep the login screen at the top
         } else {
             offsetX = 0;
@@ -141,8 +146,7 @@ public class LoginScreen {
         recalculateOffsets();
         if (ScreenController.frameMode == ScreenMode.RESIZABLE) {
             int drawWidth = ScreenController.drawWidth;
-            int loginScreenWidth = 765; // Original login screen width
-            offsetX = (drawWidth - loginScreenWidth) / 2;
+            offsetX = (drawWidth - LOGIN_SCREEN_WIDTH) / 2;
             // Y offset remains 0 to keep the login screen at the top
         }
 
@@ -546,8 +550,14 @@ public class LoginScreen {
 
             Graphics graphics = Game.gameCanvas.getGraphics();
             if (MovedStatics.clearScreen) {
+                // Only the margins around the login screen are cleared: the parts below cover the rest and are drawn
+                // straight to the window one after another, so blacking out the whole canvas first let the window
+                // show black where a part had not been drawn back yet, a flicker once a second on macOS.
                 graphics.setColor(Color.black);
-                graphics.fillRect(0, 0, width, height);
+                graphics.fillRect(0, 0, width, offsetY);
+                graphics.fillRect(0, offsetY + LOGIN_SCREEN_HEIGHT, width, height - offsetY - LOGIN_SCREEN_HEIGHT);
+                graphics.fillRect(0, offsetY, offsetX, LOGIN_SCREEN_HEIGHT);
+                graphics.fillRect(offsetX + LOGIN_SCREEN_WIDTH, offsetY, width - offsetX - LOGIN_SCREEN_WIDTH, LOGIN_SCREEN_HEIGHT);
             }
 
             loginBoxGraphics.drawGraphics(offsetX + 202, offsetY + 171, graphics);
