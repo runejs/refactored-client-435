@@ -114,6 +114,10 @@ public final class HarnessCommands {
             case "animation":
                 return animation(Json.intValue(request, "id", -1));
             case "camera":
+                if (request.containsKey("yaw") || request.containsKey("pitch")) {
+                    return pointCamera(Json.intValue(request, "yaw", Game.playerCamera.getYaw()),
+                            Json.intValue(request, "pitch", Game.playerCamera.getPitch()));
+                }
                 return camera(Json.stringValue(request, "turn"), Json.intValue(request, "loops", DEFAULT_CAMERA_LOOPS));
             case "interface":
                 return Widgets.dump();
@@ -371,6 +375,21 @@ public final class HarnessCommands {
         }
         shell.loop(loops);
         return cameraTurned(loops);
+    }
+
+    /**
+     * Points the camera at an exact yaw and pitch, so that two clients can be shown the same view. The client
+     * still raises the pitch over hills on its next frame, as it would after an arrow key.
+     */
+    private static Map<String, Object> pointCamera(int yaw, int pitch) {
+        if (!Perception.inGame()) {
+            throw new IllegalStateException("Not in the game");
+        }
+        SceneCamera.cameraVelocityYaw = 0;
+        SceneCamera.cameraVelocityPitch = 0;
+        Game.playerCamera.setYaw(yaw & 0x7ff);
+        Game.playerCamera.setPitch(SceneCamera.getClampedPitch(pitch));
+        return Interaction.camera();
     }
 
     private static Map<String, Object> cameraTurned(int loops) {

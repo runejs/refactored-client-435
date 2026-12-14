@@ -43,7 +43,9 @@ reasonably flat ground.
 Offscreen contexts are created through CGL, so this works on macOS only for now; on other platforms, or if no
 context can be created, the client logs the reason and keeps the software renderer. Textured faces are drawn opaque,
 as the software rasterizer draws them, and translucent faces are blended in scene order over a depth buffer rather
-than sorted per face. Running with `-Drunejs.gpu.stats=true` prints frame timings every 100 frames.
+than sorted per face. Where the software rasterizer settles touching or coplanar faces by the order it paints them in
+(a model's face priorities, a wall decoration over its wall, a floor over the walls of the level below), the depth
+test is nudged the same way. Running with `-Drunejs.gpu.stats=true` prints frame timings every 100 frames.
 
 ### Gradle
 

@@ -23,7 +23,7 @@ final class VertexLayout {
         glEnableVertexAttribArray(2);
         glVertexAttribPointer(2, 2, GL_FLOAT, false, VertexStream.STRIDE, 16);
         glEnableVertexAttribArray(3);
-        glVertexAttribIPointer(3, 1, GL_INT, VertexStream.STRIDE, 24);
+        glVertexAttribIPointer(3, 2, GL_SHORT, VertexStream.STRIDE, 24);
         glBindVertexArray(0);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         return vao;

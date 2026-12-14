@@ -19,6 +19,8 @@ import org.runejs.client.scene.tile.SceneTile;
 import org.runejs.client.scene.tile.Wall;
 import org.runejs.client.scene.tile.WallDecoration;
 
+import java.util.Arrays;
+
 /**
  * The per-frame walk over the scene when the GPU draws it. The depth buffer settles what is in front, so this walk
  * does none of the software renderer's ordering or occlusion work; it visits every tile on a drawn level, far to
@@ -28,6 +30,13 @@ import org.runejs.client.scene.tile.WallDecoration;
  */
 final class GpuSceneTraversal {
     private final ModelEmitter emitter;
+
+    /**
+     * Where each level's streamed triangles begin in the opaque and translucent streams; the entry after the last
+     * level is where they end. Levels are walked in order, so each level's triangles are one run.
+     */
+    final int[] opaqueLevelStart = new int[StaticScene.LEVELS + 1];
+    final int[] alphaLevelStart = new int[StaticScene.LEVELS + 1];
 
     private final int[] screenX = new int[6];
     private final int[] screenY = new int[6];
@@ -57,7 +66,11 @@ final class GpuSceneTraversal {
         int sizeX = scene.mapSizeX;
         int sizeY = scene.mapSizeY;
         int reach = Math.max(sizeX, sizeY);
+        Arrays.fill(opaqueLevelStart, 0);
+        Arrays.fill(alphaLevelStart, 0);
         for (int z = scene.plane; z < scene.mapSizeZ; z++) {
+            opaqueLevelStart[z] = opaque.vertexCount();
+            alphaLevelStart[z] = alpha.vertexCount();
             SceneTile[][] tiles = scene.tileArray[z];
             for (int dx = -reach; dx <= 0; dx++) {
                 int westX = cameraTileX + dx;
@@ -91,6 +104,10 @@ final class GpuSceneTraversal {
                 }
             }
         }
+        for (int level = scene.mapSizeZ; level <= StaticScene.LEVELS; level++) {
+            opaqueLevelStart[level] = opaque.vertexCount();
+            alphaLevelStart[level] = alpha.vertexCount();
+        }
         scene.clicked = false;
     }
 
@@ -121,14 +138,15 @@ final class GpuSceneTraversal {
         if (decoration != null) {
             int face = decoration.face;
             if ((decoration.configBits & 0x300) == 0) {
-                element(decoration.renderable, face, decoration.x, decoration.z, decoration.y, decoration.hash, decoration.gpu);
+                element(decoration.renderable, face, decoration.x, decoration.z, decoration.y, decoration.hash, decoration.gpu,
+                        WallDecorations.DECAL, tile);
             } else {
                 element(decoration.renderable, face * 512 + 256,
                         decoration.x + SceneRenderer.WALL_DECORATION_INSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_INSET_Y[face],
-                        decoration.hash, decoration.gpu);
+                        decoration.hash, decoration.gpu, WallDecorations.DECAL, null);
                 element(decoration.renderable, face * 512 + 1280 & 0x7ff,
                         decoration.x + SceneRenderer.WALL_DECORATION_OUTSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_OUTSET_Y[face],
-                        decoration.hash, decoration.gpuOutset);
+                        decoration.hash, decoration.gpuOutset, WallDecorations.DECAL, null);
             }
         }
         FloorDecoration floor = tile.floorDecoration;
@@ -160,6 +178,15 @@ final class GpuSceneTraversal {
      * @param north  world north coordinate of the model origin
      */
     private void element(Renderable renderable, int modelRotation, int x, int height, int north, int hash, StaticRange range) {
+        element(renderable, modelRotation, x, height, north, hash, range, 0, null);
+    }
+
+    /**
+     * @param decal the decal level of the model's lowest priority faces
+     * @param decorationTile for a wall decoration, its tile, so that it can be drawn in front of its wall; otherwise null
+     */
+    private void element(Renderable renderable, int modelRotation, int x, int height, int north, int hash, StaticRange range, int decal,
+                         SceneTile decorationTile) {
         if (renderable == null) {
             return;
         }
@@ -181,7 +208,9 @@ final class GpuSceneTraversal {
             model.hitTestFaces(hash);
         }
         if (range == null) {
-            emitter.emit(model, modelRotation, x, height, north, opaque, alpha);
+            int outset = decorationTile == null ? 0 : WallDecorations.outset(scene, decorationTile, model, modelRotation, x, north);
+            emitter.emit(model, modelRotation, x + WallDecorations.outsetX(modelRotation, outset), height,
+                    north + WallDecorations.outsetY(modelRotation, outset), decal, opaque, alpha);
         }
     }
 

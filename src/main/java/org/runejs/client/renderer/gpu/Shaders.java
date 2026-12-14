@@ -8,12 +8,19 @@ final class Shaders {
     private Shaders() {
     }
 
+    /**
+     * How much nearer, in normalised device depth, each decal level draws a face: 16 steps of a 24-bit depth buffer,
+     * well above the rounding between two triangles of one plane and far below anything a person could see as a
+     * face standing off its surface.
+     */
+    private static final String DECAL_STEP = "1.9073486e-6";
+
     static final String VERTEX = ""
             + "#version 330 core\n"
             + "layout(location = 0) in vec3 aPosition;\n"
             + "layout(location = 1) in vec4 aColour;\n"
             + "layout(location = 2) in vec2 aUv;\n"
-            + "layout(location = 3) in int aTexture;\n"
+            + "layout(location = 3) in ivec2 aTexture;\n"
             + "uniform mat4 uViewProjection;\n"
             + "out vec4 vColour;\n"
             + "out vec2 vUv;\n"
@@ -22,9 +29,10 @@ final class Shaders {
             + "void main() {\n"
             + "    vec4 clip = uViewProjection * vec4(aPosition, 1.0);\n"
             + "    gl_Position = clip;\n"
+            + "    gl_Position.z -= float(aTexture.y) * " + DECAL_STEP + " * clip.w;\n"
             + "    vColour = aColour;\n"
             + "    vUv = aUv;\n"
-            + "    vTexture = aTexture;\n"
+            + "    vTexture = aTexture.x;\n"
             + "    vDepth = clip.w;\n"
             + "}\n";
 

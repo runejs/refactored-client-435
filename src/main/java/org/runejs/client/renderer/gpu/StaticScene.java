@@ -26,6 +26,11 @@ import static org.lwjgl.opengl.GL30.glBindVertexArray;
  * multi-draw calls. Nothing here depends on the camera, so the whole region is drawn whatever the distance.
  */
 final class StaticScene {
+    /**
+     * The levels a scene holds; {@code Scene.mapSizeZ}.
+     */
+    static final int LEVELS = 4;
+
     private final ModelEmitter emitter;
     private final TerrainEmitter terrainEmitter;
     /**
@@ -42,9 +47,12 @@ final class StaticScene {
     private final int opaqueVao;
     private final int alphaVbo;
     private final int alphaVao;
-    private final RangeList terrainRanges = new RangeList();
-    private final RangeList opaqueRanges = new RangeList();
-    private final RangeList alphaRanges = new RangeList();
+    /**
+     * The visible ranges by level, so that each level can be drawn with its own depth offset.
+     */
+    private final RangeList[] terrainRanges = RangeList.perLevel();
+    private final RangeList[] opaqueRanges = RangeList.perLevel();
+    private final RangeList[] alphaRanges = RangeList.perLevel();
     private int collectStamp;
 
     StaticScene(ModelEmitter emitter, TerrainEmitter terrainEmitter) {
@@ -70,9 +78,9 @@ final class StaticScene {
                     if (tile == null) {
                         continue;
                     }
-                    uploadTile(tile, landscape);
+                    uploadTile(scene, tile, landscape);
                     if (tile.aSceneTile_2058 != null) {
-                        uploadTile(tile.aSceneTile_2058, landscape);
+                        uploadTile(scene, tile.aSceneTile_2058, landscape);
                     }
                 }
             }
@@ -98,7 +106,7 @@ final class StaticScene {
         return alpha.vertexCount();
     }
 
-    private void uploadTile(SceneTile tile, Landscape landscape) {
+    private void uploadTile(Scene scene, SceneTile tile, Landscape landscape) {
         int x = tile.anInt2061;
         int y = tile.anInt2078;
         int heightPlane = tile.anInt2069;
@@ -122,12 +130,18 @@ final class StaticScene {
         if (decoration != null) {
             int face = decoration.face;
             if ((decoration.configBits & 0x300) == 0) {
-                decoration.gpu = uploadModel(decoration.renderable, face, decoration.x, decoration.z, decoration.y);
+                int outset = decoration.renderable instanceof Model
+                        ? WallDecorations.outset(scene, tile, (Model) decoration.renderable, face, decoration.x, decoration.y) : 0;
+                decoration.gpu = uploadModel(decoration.renderable, face,
+                        decoration.x + WallDecorations.outsetX(face, outset), decoration.z, decoration.y + WallDecorations.outsetY(face, outset),
+                        WallDecorations.DECAL);
             } else {
                 decoration.gpu = uploadModel(decoration.renderable, face * 512 + 256,
-                        decoration.x + SceneRenderer.WALL_DECORATION_INSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_INSET_Y[face]);
+                        decoration.x + SceneRenderer.WALL_DECORATION_INSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_INSET_Y[face],
+                        WallDecorations.DECAL);
                 decoration.gpuOutset = uploadModel(decoration.renderable, face * 512 + 1280 & 0x7ff,
-                        decoration.x + SceneRenderer.WALL_DECORATION_OUTSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_OUTSET_Y[face]);
+                        decoration.x + SceneRenderer.WALL_DECORATION_OUTSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_OUTSET_Y[face],
+                        WallDecorations.DECAL);
             }
         }
         FloorDecoration floor = tile.floorDecoration;
@@ -148,11 +162,15 @@ final class StaticScene {
      * actors) and is streamed by the traversal instead.
      */
     private StaticRange uploadModel(Renderable renderable, int rotation, int x, int height, int north) {
+        return uploadModel(renderable, rotation, x, height, north, 0);
+    }
+
+    private StaticRange uploadModel(Renderable renderable, int rotation, int x, int height, int north, int decal) {
         if (!(renderable instanceof Model)) {
             return null;
         }
         StaticRange range = begin();
-        emitter.emit((Model) renderable, rotation, x, height, north, opaque, alpha);
+        emitter.emit((Model) renderable, rotation, x, height, north, decal, opaque, alpha);
         return end(range);
     }
 
@@ -174,9 +192,11 @@ final class StaticScene {
      * the software traversal applies before it draws a tile.
      */
     void collect(Scene scene, int plane) {
-        terrainRanges.clear();
-        opaqueRanges.clear();
-        alphaRanges.clear();
+        for (int level = 0; level < LEVELS; level++) {
+            terrainRanges[level].clear();
+            opaqueRanges[level].clear();
+            alphaRanges[level].clear();
+        }
         collectStamp++;
         for (int z = scene.plane; z < scene.mapSizeZ; z++) {
             SceneTile[][] tiles = scene.tileArray[z];
@@ -187,68 +207,72 @@ final class StaticScene {
                     if (tile == null || tile.drawLevel > plane) {
                         continue;
                     }
-                    collectTile(tile);
+                    collectTile(tile, z);
                     if (tile.aSceneTile_2058 != null) {
-                        collectTile(tile.aSceneTile_2058);
+                        collectTile(tile.aSceneTile_2058, z);
                     }
                 }
             }
         }
     }
 
-    private void collectTile(SceneTile tile) {
+    private void collectTile(SceneTile tile, int level) {
         if (tile.gpuTerrain != null && tile.gpuTerrain.opaqueCount > 0) {
-            terrainRanges.add(tile.gpuTerrain.opaqueFirst, tile.gpuTerrain.opaqueCount);
+            terrainRanges[level].add(tile.gpuTerrain.opaqueFirst, tile.gpuTerrain.opaqueCount);
         }
         Wall wall = tile.wall;
         if (wall != null) {
-            add(wall.gpuPrimary);
-            add(wall.gpuSecondary);
+            add(wall.gpuPrimary, level);
+            add(wall.gpuSecondary, level);
         }
         WallDecoration decoration = tile.wallDecoration;
         if (decoration != null) {
-            add(decoration.gpu);
-            add(decoration.gpuOutset);
+            add(decoration.gpu, level);
+            add(decoration.gpuOutset, level);
         }
         FloorDecoration floor = tile.floorDecoration;
         if (floor != null) {
-            add(floor.gpu);
+            add(floor.gpu, level);
         }
         for (int e = 0; e < tile.entityCount; e++) {
             InteractiveObject entity = tile.interactiveObjects[e];
             if (entity != null && entity.gpu != null && entity.gpuCollectStamp != collectStamp) {
                 entity.gpuCollectStamp = collectStamp;
-                add(entity.gpu);
+                add(entity.gpu, level);
             }
         }
     }
 
-    private void add(StaticRange range) {
+    private void add(StaticRange range, int level) {
         if (range == null) {
             return;
         }
         if (range.opaqueCount > 0) {
-            opaqueRanges.add(range.opaqueFirst, range.opaqueCount);
+            opaqueRanges[level].add(range.opaqueFirst, range.opaqueCount);
         }
         if (range.alphaCount > 0) {
-            alphaRanges.add(range.alphaFirst, range.alphaCount);
+            alphaRanges[level].add(range.alphaFirst, range.alphaCount);
         }
     }
 
-    void drawTerrain() {
-        terrainRanges.draw(terrainVao);
+    void drawTerrain(int level) {
+        terrainRanges[level].draw(terrainVao);
     }
 
-    void drawOpaque() {
-        opaqueRanges.draw(opaqueVao);
+    void drawOpaque(int level) {
+        opaqueRanges[level].draw(opaqueVao);
     }
 
-    void drawAlpha() {
-        alphaRanges.draw(alphaVao);
+    void drawAlpha(int level) {
+        alphaRanges[level].draw(alphaVao);
     }
 
     int drawCallCount() {
-        return terrainRanges.size + opaqueRanges.size + alphaRanges.size;
+        int count = 0;
+        for (int level = 0; level < LEVELS; level++) {
+            count += terrainRanges[level].size + opaqueRanges[level].size + alphaRanges[level].size;
+        }
+        return count;
     }
 
     void delete() {
@@ -258,9 +282,11 @@ final class StaticScene {
         terrain.free();
         opaque.free();
         alpha.free();
-        terrainRanges.free();
-        opaqueRanges.free();
-        alphaRanges.free();
+        for (int level = 0; level < LEVELS; level++) {
+            terrainRanges[level].free();
+            opaqueRanges[level].free();
+            alphaRanges[level].free();
+        }
     }
 
     /**
@@ -271,6 +297,14 @@ final class StaticScene {
         private IntBuffer firsts = MemoryUtil.memAllocInt(4096);
         private IntBuffer counts = MemoryUtil.memAllocInt(4096);
         private int size;
+
+        static RangeList[] perLevel() {
+            RangeList[] lists = new RangeList[LEVELS];
+            for (int level = 0; level < lists.length; level++) {
+                lists[level] = new RangeList();
+            }
+            return lists;
+        }
 
         void clear() {
             size = 0;
