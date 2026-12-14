@@ -43,7 +43,7 @@ jar {
  * Any of these can be set in gradle.properties instead. Bump releaseVersion, and the server's
  * minimumClientVersion with it, when a change needs players to update: older releases are then told to.
  *
- * gives build/release/runejs-<releaseName>.jar. It plays only on that server, keeps its config and cache in
+ * gives build/release/runejs-<releaseName>.jar (or -PreleaseFile=<name>.jar). It plays only on that server, keeps its config and cache in
  * ~/.runejs-<releaseName>, downloads the cache from the server on its first run, and needs Java 8 or later.
  */
 def releaseName = (project.findProperty('releaseName') ?: 'runejs').toString()
@@ -74,7 +74,7 @@ tasks.register('releaseConfig') {
 
 tasks.register('releaseJar', Jar) {
     dependsOn 'releaseConfig', configurations.runtimeClasspath
-    archiveFileName = "runejs-${releaseName}.jar"
+    archiveFileName = (project.findProperty('releaseFile') ?: "runejs-${releaseName}.jar").toString()
     destinationDirectory = layout.buildDirectory.dir('release')
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/INDEX.LIST'
