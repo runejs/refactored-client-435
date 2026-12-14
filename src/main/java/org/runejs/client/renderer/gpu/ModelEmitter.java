@@ -51,7 +51,7 @@ final class ModelEmitter {
     }
 
     /**
-     * @param decal the decal level of the model's lowest priority faces, with any {@link VertexStream} decal flags
+     * @param decal the decal level of the model's lowest priority faces
      */
     void emit(Model model, int rotation, int x, int height, int north, int decal, VertexStream opaque, VertexStream alpha) {
         int vertexCount = model.vertexCount;
@@ -88,7 +88,7 @@ final class ModelEmitter {
         for (int index = 0; index < model.triangleCount; index++) {
             int face = faceOrder[index];
             int faceDecal = priorities == null ? decal
-                    : decal + Math.min(VertexStream.DECAL_LEVELS - 1, (priorities[face] & 0xff) - lowestPriority);
+                    : decal + (priorities[face] & 0xff) - lowestPriority;
             int type = types == null ? 0 : types[face];
             if (type == -1) {
                 continue;

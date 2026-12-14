@@ -139,16 +139,14 @@ final class GpuSceneTraversal {
             int face = decoration.face;
             if ((decoration.configBits & 0x300) == 0) {
                 element(decoration.renderable, face, decoration.x, decoration.z, decoration.y, decoration.hash, decoration.gpu,
-                        VertexStream.wallDecorationDecal(face));
+                        WallDecorations.DECAL, tile);
             } else {
-                int inset = face * 512 + 256;
-                int outset = face * 512 + 1280 & 0x7ff;
-                element(decoration.renderable, inset,
+                element(decoration.renderable, face * 512 + 256,
                         decoration.x + SceneRenderer.WALL_DECORATION_INSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_INSET_Y[face],
-                        decoration.hash, decoration.gpu, VertexStream.wallDecorationDecal(inset));
-                element(decoration.renderable, outset,
+                        decoration.hash, decoration.gpu, WallDecorations.DECAL, null);
+                element(decoration.renderable, face * 512 + 1280 & 0x7ff,
                         decoration.x + SceneRenderer.WALL_DECORATION_OUTSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_OUTSET_Y[face],
-                        decoration.hash, decoration.gpuOutset, VertexStream.wallDecorationDecal(outset));
+                        decoration.hash, decoration.gpuOutset, WallDecorations.DECAL, null);
             }
         }
         FloorDecoration floor = tile.floorDecoration;
@@ -180,10 +178,15 @@ final class GpuSceneTraversal {
      * @param north  world north coordinate of the model origin
      */
     private void element(Renderable renderable, int modelRotation, int x, int height, int north, int hash, StaticRange range) {
-        element(renderable, modelRotation, x, height, north, hash, range, 0);
+        element(renderable, modelRotation, x, height, north, hash, range, 0, null);
     }
 
-    private void element(Renderable renderable, int modelRotation, int x, int height, int north, int hash, StaticRange range, int decal) {
+    /**
+     * @param decal the decal level of the model's lowest priority faces
+     * @param decorationTile for a wall decoration, its tile, so that it can be drawn in front of its wall; otherwise null
+     */
+    private void element(Renderable renderable, int modelRotation, int x, int height, int north, int hash, StaticRange range, int decal,
+                         SceneTile decorationTile) {
         if (renderable == null) {
             return;
         }
@@ -205,7 +208,9 @@ final class GpuSceneTraversal {
             model.hitTestFaces(hash);
         }
         if (range == null) {
-            emitter.emit(model, modelRotation, x, height, north, decal, opaque, alpha);
+            int outset = decorationTile == null ? 0 : WallDecorations.outset(scene, decorationTile, model, modelRotation, x, north);
+            emitter.emit(model, modelRotation, x + WallDecorations.outsetX(modelRotation, outset), height,
+                    north + WallDecorations.outsetY(modelRotation, outset), decal, opaque, alpha);
         }
     }
 

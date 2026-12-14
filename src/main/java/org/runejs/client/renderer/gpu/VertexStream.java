@@ -15,25 +15,6 @@ import java.nio.ByteBuffer;
  */
 public final class VertexStream {
     public static final int STRIDE = 28;
-    /**
-     * The bits of the decal short that hold the decal level.
-     */
-    public static final int DECAL_LEVELS = 0x7f;
-    /**
-     * A decal flag: the vertex belongs to a wall decoration, whose outward direction is in the top 8 bits as the
-     * model's rotation in 256ths of a turn. The shader moves it toward the camera so that it shows in front of its
-     * wall, as the software renderer paints it.
-     */
-    public static final int WALL_DECORATION = 0x80;
-
-    /**
-     * The decal of a wall decoration placed with {@code rotation} (2048ths of a turn): one level above its wall,
-     * flagged, with its outward direction, which is the model's +x axis turned by the rotation.
-     */
-    public static int wallDecorationDecal(int rotation) {
-        return 1 | WALL_DECORATION | ((rotation & 0x7ff) >> 3) << 8;
-    }
-
     private ByteBuffer buffer;
     private int vertexCount;
 

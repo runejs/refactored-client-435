@@ -78,9 +78,9 @@ final class StaticScene {
                     if (tile == null) {
                         continue;
                     }
-                    uploadTile(tile, landscape);
+                    uploadTile(scene, tile, landscape);
                     if (tile.aSceneTile_2058 != null) {
-                        uploadTile(tile.aSceneTile_2058, landscape);
+                        uploadTile(scene, tile.aSceneTile_2058, landscape);
                     }
                 }
             }
@@ -106,7 +106,7 @@ final class StaticScene {
         return alpha.vertexCount();
     }
 
-    private void uploadTile(SceneTile tile, Landscape landscape) {
+    private void uploadTile(Scene scene, SceneTile tile, Landscape landscape) {
         int x = tile.anInt2061;
         int y = tile.anInt2078;
         int heightPlane = tile.anInt2069;
@@ -130,17 +130,18 @@ final class StaticScene {
         if (decoration != null) {
             int face = decoration.face;
             if ((decoration.configBits & 0x300) == 0) {
-                decoration.gpu = uploadModel(decoration.renderable, face, decoration.x, decoration.z, decoration.y,
-                        VertexStream.wallDecorationDecal(face));
+                int outset = decoration.renderable instanceof Model
+                        ? WallDecorations.outset(scene, tile, (Model) decoration.renderable, face, decoration.x, decoration.y) : 0;
+                decoration.gpu = uploadModel(decoration.renderable, face,
+                        decoration.x + WallDecorations.outsetX(face, outset), decoration.z, decoration.y + WallDecorations.outsetY(face, outset),
+                        WallDecorations.DECAL);
             } else {
-                int inset = face * 512 + 256;
-                int outset = face * 512 + 1280 & 0x7ff;
-                decoration.gpu = uploadModel(decoration.renderable, inset,
+                decoration.gpu = uploadModel(decoration.renderable, face * 512 + 256,
                         decoration.x + SceneRenderer.WALL_DECORATION_INSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_INSET_Y[face],
-                        VertexStream.wallDecorationDecal(inset));
-                decoration.gpuOutset = uploadModel(decoration.renderable, outset,
+                        WallDecorations.DECAL);
+                decoration.gpuOutset = uploadModel(decoration.renderable, face * 512 + 1280 & 0x7ff,
                         decoration.x + SceneRenderer.WALL_DECORATION_OUTSET_X[face], decoration.z, decoration.y + SceneRenderer.WALL_DECORATION_OUTSET_Y[face],
-                        VertexStream.wallDecorationDecal(outset));
+                        WallDecorations.DECAL);
             }
         }
         FloorDecoration floor = tile.floorDecoration;
