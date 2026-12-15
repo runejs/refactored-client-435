@@ -1119,6 +1119,9 @@ public class Game {
             SoundSystem.updateObjectSounds(Player.localPlayer.worldX, Player.worldLevel, deltaT, Player.localPlayer.worldY);
             deltaT = 0;
         }
+        if (ScreenController.frameMode == ScreenMode.FIXED) {
+            MovedStatics.drawFrameMenu();
+        }
 
     }
 
