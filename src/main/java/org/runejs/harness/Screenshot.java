@@ -60,6 +60,11 @@ public final class Screenshot {
         blit(frame, ChatBox.chatBoxImageProducer, 17, 357);
         blit(frame, MovedStatics.tabImageProducer, 553, 205);
         blit(frame, Minimap.mapbackProducingGraphicsBuffer, 550, 4);
+        ProducingGraphicsBuffer frameMenu = MovedStatics.frameMenu();
+        if (frameMenu != null) {
+            // A menu too big for its area is drawn over the whole frame, last, where the client blits it.
+            blit(frame, frameMenu, MovedStatics.menuOffsetX, Game.menuOffsetY);
+        }
         ImageIO.write(frame, "png", target);
     }
 

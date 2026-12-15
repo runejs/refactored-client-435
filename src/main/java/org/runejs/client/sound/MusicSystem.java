@@ -28,7 +28,11 @@ public class MusicSystem {
 	private static byte[] data_;
 	private static boolean fetchMusic = false;
 	private static boolean loop_;
-	private static MidiPlayer midi;
+	/**
+	 * The MIDI player, once {@link #startPlayer()} has it working; null until then, and for the session if it never
+	 * comes up. Every call that plays music checks for it first, so music asked for before it arrives is not played.
+	 */
+	private static volatile MidiPlayer midi;
 	private static NodeCache musicCache;
 	private static CacheArchive musicFetcher;
 	private static int timer = 0;
@@ -320,16 +324,30 @@ public class MusicSystem {
 
 	}
 
+	/**
+	 * Starts the MIDI player on a thread of its own and returns at once. Opening it loads Java Sound's native library
+	 * and asks the system's audio daemon for a device, which can take a long time or never return (macOS coreaudiod
+	 * hung); the game must not wait for it. The player is published when it is ready, and music plays from then on.
+	 */
 	private static boolean musicPlayerStarted() {
 		MusicSystem.timer = 20;
 		if (!AudioOutput.available()) {
 			return false;
 		}
+		Thread starter = new Thread(MusicSystem::startPlayer, "music-start");
+		starter.setDaemon(true);
+		starter.start();
+		return true;
+	}
+
+	private static void startPlayer() {
 		try {
-			MusicSystem.midi = new MidiPlayer();
-			return true;
+			MidiPlayer player = new MidiPlayer();
+			synchronized (MusicSystem.class) {
+				MusicSystem.midi = player;
+			}
 		} catch (Throwable throwable) {
-			return false;
+			// No music this session, as when the player could not be created at all.
 		}
 	}
 	

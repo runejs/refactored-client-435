@@ -17,7 +17,11 @@ public class SoundSystem {
 
 	private static int currentSound = 0;
 
-	private static PcmPlayer pcmPlayer;
+	/**
+	 * The PCM player, once {@link #initialiseSound} has it working; null until then, and for the session if the
+	 * line never opens. Sound effects are still queued and mixed without it; they are just not heard.
+	 */
+	private static volatile PcmPlayer pcmPlayer;
 
 	private static Effect[] effects = new Effect[50];
 	private static int[] sound = new int[50];
@@ -40,37 +44,48 @@ public class SoundSystem {
 	 * This is an added method. This helps add easier modularity since it is
 	 * easier to plug in.
 	 */
-	public static void initialiseSound(Signlink signlink) {
-		try {
-			if (AudioOutput.available()) {
+	public static void initialiseSound(final Signlink signlink) {
+		final PcmStreamMixer mixer = new PcmStreamMixer();
+		SoundSystem.pcmStreamMixer = mixer;
+		if (!AudioOutput.available()) {
+			// Without audio output nothing plays the mix, and PcmPlayer is never even loaded.
+			return;
+		}
+		/*
+		 * Opening the line loads Java Sound's native library and asks the system's audio daemon for a device, which
+		 * can take a long time or never return (macOS coreaudiod hung). It happens on a thread of its own, and the
+		 * player is published, with the mixer attached, once the line is open; the player's own thread feeds it.
+		 */
+		Thread starter = new Thread(() -> {
+			try {
 				PcmPlayer player = new PcmPlayer();
 				player.method222(signlink, 2048);
+				PcmPlayer.setMixer(mixer);
 				SoundSystem.pcmPlayer = player;
+			} catch (Throwable throwable) {
+				/*
+				 * Vastly simplified, it used to create new PcmPlayerBase(8000) in addition
+				 * to other audio backends which are deprecated on error. However, this is
+				 * not needed due to existing nullchecks in the code. After testing, it
+				 * appears that the hierarchy of the PCM classes can be removed just fine.
+				 */
 			}
-		} catch (Throwable throwable) {
-			/*
-			 * Vastly simplified, it used to create new PcmPlayerBase(8000) in addition
-			 * to other audio backends which are deprecated on error. However, this is
-			 * not needed due to existing nullchecks in the code. After testing, it
-			 * appears that the hierarchy of the PCM classes can be removed just fine.
-			 */
-		}
-		
-		PcmStreamMixer mixer = new PcmStreamMixer();
-		if (AudioOutput.available()) {
-			// Without audio output nothing plays the mix, and PcmPlayer is never even loaded.
-			PcmPlayer.setMixer(mixer);
-		}
-		SoundSystem.pcmStreamMixer = mixer;
+		}, "sound-start");
+		starter.setDaemon(true);
+		starter.start();
 	}
 	
 	private static Class pcmClass;
 
+	/**
+	 * Keeps the mix in step with the clock. The line itself is fed by the player's own thread (started by
+	 * {@code PcmPlayer.method222}); feeding it here too would put the game thread on the player's lock, and so behind
+	 * any line write or reopen that hangs.
+	 */
 	public static void handleSounds() {
 		if (SoundSystem.pcmPlayer != null) {
 			long currentTime = System.currentTimeMillis();
 			if (SoundSystem.timeMs < currentTime) {
-				SoundSystem.pcmPlayer.method212(currentTime);
 				int elapsed = (int) (currentTime - SoundSystem.timeMs);
 				SoundSystem.timeMs = currentTime;
 				synchronized (pcmClass != null ? pcmClass : (pcmClass = PcmPlayer.class)) {
@@ -112,9 +127,10 @@ public class SoundSystem {
 	 * 
 	 */
 	public static void stop() {
-		if (SoundSystem.pcmPlayer != null) {
-			SoundSystem.pcmPlayer.stop();
+		PcmPlayer player = SoundSystem.pcmPlayer;
+		if (player != null) {
 			SoundSystem.pcmPlayer = null;
+			player.stop();
 		}
 	}
 
@@ -162,10 +178,13 @@ public class SoundSystem {
 						volume = (i_11_ + -i_16_) * SoundSystem.areaSoundEffectVolume / i_11_;
 					} else
 						volume = SoundSystem.soundEffectVolume;
-					RawSound class40_sub12_sub1 = effect.method428();
-					RawPcmStream class40_sub9_sub2 = RawPcmStream.create(class40_sub12_sub1, 100, volume);
-					class40_sub9_sub2.setNumLoops(-1 + SoundSystem.soundVolume[index]);
-					SoundSystem.pcmStreamMixer.addSubStream(class40_sub9_sub2);
+					// With no player up, nothing would ever drain the mixer: the effect is let go unheard.
+					if (SoundSystem.pcmPlayer != null) {
+						RawSound class40_sub12_sub1 = effect.method428();
+						RawPcmStream class40_sub9_sub2 = RawPcmStream.create(class40_sub12_sub1, 100, volume);
+						class40_sub9_sub2.setNumLoops(-1 + SoundSystem.soundVolume[index]);
+						SoundSystem.pcmStreamMixer.addSubStream(class40_sub9_sub2);
+					}
 					SoundSystem.soundDelay[index] = -100;
 				}
 			}
