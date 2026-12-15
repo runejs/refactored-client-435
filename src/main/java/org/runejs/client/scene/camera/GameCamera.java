@@ -83,6 +83,20 @@ public abstract class GameCamera implements Camera {
         return this.position.add(this.offsetPosition);
     }
 
+    /**
+     * The camera's position without the shake offset: where it was put, as opposed to where it is drawn from.
+     */
+    public Point3d getUnshakenPosition() {
+        return this.position;
+    }
+
+    /**
+     * The camera's rotation without the shake offset.
+     */
+    public CameraRotation getUnshakenRotation() {
+        return this.rotation;
+    }
+
     public void setPosition(Point3d position) {
         this.position = position;
     }

@@ -112,6 +112,8 @@ public final class HarnessCommands {
                 return interaction.say(Json.stringValue(request, "text"));
             case "key":
                 return key(Json.intValue(request, "code", -1), Json.intValue(request, "down", 0) != 0);
+            case "local_tile":
+                return CutsceneCameraView.localTile(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
             case "resize":
                 shell.resize(Json.intValue(request, "width", -1), Json.intValue(request, "height", -1));
                 return status();
@@ -175,6 +177,9 @@ public final class HarnessCommands {
         screen.put("width", ScreenController.drawWidth);
         screen.put("height", ScreenController.drawHeight);
         status.put("screen", screen);
+        if (Perception.inGame()) {
+            status.put("cutscene", CutsceneCameraView.describe());
+        }
         if (Game.playerCamera != null) {
             Map<String, Object> camera = Json.object();
             camera.put("yaw", Game.playerCamera.getYaw());
