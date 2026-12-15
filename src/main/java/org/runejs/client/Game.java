@@ -1155,9 +1155,12 @@ public class Game {
         int i_3_ = camera.getMoveTo().x;
         int i_4_ = Game.currentScene.getFloorDrawHeight(Player.worldLevel, i_3_, i) - camera.getMoveTo().z;
 
-        int newX = camera.getPosition().x;
-        int newY = camera.getPosition().y;
-        int newZ = camera.getPosition().z;
+        // Ease from where the camera was put, not from where a shake has moved the picture: the shake offset is
+        // applied when drawing, and starting from the shaken position would write it into the camera every loop.
+        Point3d start = camera.getUnshakenPosition();
+        int newX = start.x;
+        int newY = start.y;
+        int newZ = start.z;
 
         if (i_3_ > newX) {
             newX += camera.getMovementSpeed().scale * (i_3_ - newX) / 1000 + camera.getMovementSpeed().base;
@@ -1207,14 +1210,15 @@ public class Game {
         int i_10_ = 0x7ff & (int) (-325.949 * Math.atan2((double) i_7_, (double) i_6_));
         if (i_9_ > 383)
             i_9_ = 383;
-        int i_11_ = -camera.getRotation().yaw + i_10_;
+        CameraRotation unshaken = camera.getUnshakenRotation();
+        int i_11_ = -unshaken.yaw + i_10_;
         if (i_11_ > 1024)
             i_11_ -= 2048;
         if (i_11_ < -1024)
             i_11_ += 2048;
 
-        int newYaw = camera.getRotation().yaw;
-        int newPitch = camera.getRotation().pitch;
+        int newYaw = unshaken.yaw;
+        int newPitch = unshaken.pitch;
 
         if (i_11_ > 0) {
             newYaw += camera.getTurnSpeed().scale * i_11_ / 1000 + camera.getTurnSpeed().base;
