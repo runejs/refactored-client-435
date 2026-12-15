@@ -219,12 +219,12 @@ public class RS435LoginProtocol implements LoginProtocol {
 
                         handler.handle(message);
 
-                        // A release tells the server which version it is, so an outdated one can be told to update.
-                        // Only now: setConfigToDefaults above empties the outgoing buffer, and a message dropped there
-                        // has already taken its step of the cipher, which puts every later message out of step.
-                        if (Configuration.isRelease()) {
-                            OutgoingPackets.sendMessage(new ClientReleaseOutboundMessage(Configuration.RELEASE_VERSION));
-                        }
+                        // Every build tells the server its release (0 for a development build), so an outdated one
+                        // can be told to update, and in the high 16 bits what it can take, so the server never sends
+                        // it a packet it cannot read. Only now: setConfigToDefaults above empties the outgoing buffer,
+                        // and a message dropped there has already taken its step of the cipher, which puts every
+                        // later message out of step.
+                        OutgoingPackets.sendMessage(new ClientReleaseOutboundMessage(Configuration.RELEASE_VERSION | (Configuration.FEATURES << 16)));
                     }
                 } else {
                     unsuccessfulAttemptCount++;

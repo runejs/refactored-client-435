@@ -55,6 +55,8 @@ public enum PacketType {
     RECEIVE_CONSOLE_LOG(83, -1),
     SHOW_TAB_AND_SCREEN_WIDGETS(84, 4),
     RECEIVE_CONSOLE_COMMAND(85, -1),
+    /** RuneJS: a definition (an item) the server sends while the game runs. */
+    RECEIVE_DEFINITION(86, -2),
     FLASH_TAB_ICON(88, 1),
     UPDATE_PLAYERS(92, -2),
     UPDATE_WIDGET_TEXT(110, -2),
@@ -141,7 +143,7 @@ public enum PacketType {
             0, -1, 0, 0, 0, 0, 2, 0, 4, 0,  // 50
             0, 0, 0, -2, 2, 0, 0, 0, 0, 0,  // 60
             1, -1, 0, 0, 3, 0, 0, 0, 0, 0,  // 70
-            0, 0, -1, -1, 4, -1, 0, 0, 1, 0,  // 80
+            0, 0, -1, -1, 4, -1, -2, 0, 1, 0,  // 80
             0, 0, -2, 0, 0, 0, 0, 0, 0, 7,  // 90
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // 100
             -2, 0, 0, 0, 0, 5, 2, 8, 2, 0,  // 110
