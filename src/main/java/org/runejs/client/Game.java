@@ -217,6 +217,27 @@ public class Game {
      * @param drawSuccess         The status of the drawing cycle, true for success and false for failure
      * @return The status of the drawing cycle, true for success and false for failure
      */
+    /**
+     * The size of the fixed-mode game view, which the cache's game-area interfaces are laid out for.
+     */
+    private static final int FIXED_GAME_VIEW_WIDTH = 512;
+    private static final int FIXED_GAME_VIEW_HEIGHT = 334;
+
+    /**
+     * Whether a rectangle is a fill over the whole game view: a filled rectangle at the top level of a game-area
+     * interface (the screen or the walkable overlay) covering the entire fixed-mode view, as the fades and darkness
+     * overlays (97, 98, 96 and 317) are. In a resizable client the view is larger than the 512x334 the interface was
+     * laid out for, so such a fill is stretched to the whole view rather than left as a box in it.
+     */
+    private static boolean fillsWholeGameView(int areaId, int parentId, GameInterface rectangle) {
+        return ScreenController.frameMode != ScreenMode.FIXED
+                && (areaId == 0 || areaId == 4)
+                && parentId == -1
+                && rectangle.fill
+                && rectangle.x == 0 && rectangle.y == 0
+                && rectangle.width == FIXED_GAME_VIEW_WIDTH && rectangle.height == FIXED_GAME_VIEW_HEIGHT;
+    }
+
     public static boolean drawInterface(int areaId, int minX, int minY, int maxX, int maxY, int scrollPosition, int scrollWidth, GameInterface[] interfaceCollection, int parentId, boolean drawSuccess) {
         Rasterizer.setBounds(minX, minY, maxX, maxY);
 
@@ -361,15 +382,30 @@ public class Game {
                             if (GameInterface.isHovering(areaId, i) && gameInterface.hoverColor != 0)
                                 rectangleColor = gameInterface.hoverColor;
                         }
+                        int rectangleX = absoluteX;
+                        int rectangleY = absoluteY;
+                        int rectangleWidth = gameInterface.width;
+                        int rectangleHeight = gameInterface.height;
+                        boolean stretched = fillsWholeGameView(areaId, parentId, gameInterface);
+                        if (stretched) {
+                            rectangleX = 0;
+                            rectangleY = 0;
+                            rectangleWidth = ScreenController.drawWidth;
+                            rectangleHeight = ScreenController.drawHeight;
+                            Rasterizer.setBounds(0, 0, rectangleWidth, rectangleHeight);
+                        }
                         if (opacity == 0) {
                             if (!gameInterface.fill)
-                                Rasterizer.drawUnfilledRectangle(absoluteX, absoluteY, gameInterface.width, gameInterface.height, rectangleColor);
+                                Rasterizer.drawUnfilledRectangle(rectangleX, rectangleY, rectangleWidth, rectangleHeight, rectangleColor);
                             else
-                                Rasterizer.drawFilledRectangle(absoluteX, absoluteY, gameInterface.width, gameInterface.height, rectangleColor);
+                                Rasterizer.drawFilledRectangle(rectangleX, rectangleY, rectangleWidth, rectangleHeight, rectangleColor);
                         } else if (!gameInterface.fill)
-                            Rasterizer.drawUnfilledRectangleAlpha(absoluteX, absoluteY, gameInterface.width, gameInterface.height, rectangleColor, -(0xff & opacity) + 256);
+                            Rasterizer.drawUnfilledRectangleAlpha(rectangleX, rectangleY, rectangleWidth, rectangleHeight, rectangleColor, -(0xff & opacity) + 256);
                         else
-                            Rasterizer.drawFilledRectangleAlpha(absoluteX, absoluteY, gameInterface.width, gameInterface.height, rectangleColor, -(0xff & opacity) + 256);
+                            Rasterizer.drawFilledRectangleAlpha(rectangleX, rectangleY, rectangleWidth, rectangleHeight, rectangleColor, -(0xff & opacity) + 256);
+                        if (stretched) {
+                            Rasterizer.setBounds(minX, minY, maxX, maxY);
+                        }
                     } else if (gameInterface.type == GameInterfaceType.TEXT) {
                         TypeFace font = gameInterface.getTypeFace();
                         if (font == null) {

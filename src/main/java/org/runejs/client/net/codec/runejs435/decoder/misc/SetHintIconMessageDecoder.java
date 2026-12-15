@@ -1,6 +1,5 @@
 package org.runejs.client.net.codec.runejs435.decoder.misc;
 
-import org.runejs.client.Game;
 import org.runejs.client.message.inbound.misc.SetHintIconInboundMessage;
 import org.runejs.client.net.PacketBuffer;
 import org.runejs.client.net.codec.MessageDecoder;
@@ -18,7 +17,8 @@ public class SetHintIconMessageDecoder implements MessageDecoder<SetHintIconInbo
                 new SetHintIconInboundMessage.ActorHintIcon(npcId)
             );
         }
-        if(headIconDrawType >= 2 && Game.currentHintIconType <= 6) {
+        // 2 to 6 are an arrow over a tile: over its centre, or over its west, east, south or north edge.
+        if(headIconDrawType >= 2 && headIconDrawType <= 6) {
             int drawX = 64;
             int drawY = 64;
             
@@ -48,7 +48,7 @@ public class SetHintIconMessageDecoder implements MessageDecoder<SetHintIconInbo
             int drawHeight = buffer.getUnsignedByte();
 
             return new SetHintIconInboundMessage(
-                SetHintIconInboundMessage.HintIconTargetType.NPC,
+                SetHintIconInboundMessage.HintIconTargetType.POSITION,
                 new SetHintIconInboundMessage.PositionHintIcon(
                     worldX,
                     worldY,
