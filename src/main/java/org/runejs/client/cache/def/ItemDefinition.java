@@ -1,5 +1,7 @@
 package org.runejs.client.cache.def;
 
+import org.runejs.client.media.renderable.actor.PlayerAppearance;
+import org.runejs.client.cache.media.gameInterface.GameInterface;
 import org.runejs.client.cache.CacheArchive;
 import org.runejs.client.cache.def.loading.DefinitionLoader;
 import org.runejs.client.cache.def.loading.rs435.ItemDefinitionLoader;
@@ -22,6 +24,12 @@ public class ItemDefinition extends CachedNode implements EntityDefinition {
     private static NodeCache definitionCache = new NodeCache(64);
     private static NodeCache modelCache = new NodeCache(50);
     private static NodeCache imageCache = new NodeCache(100);
+    /**
+     * Definitions the server sent while the game runs (items added on a running server, or changed), by id. They
+     * win over the cache's, and live as long as the client: clearing the caches on logout or a region change keeps
+     * them, the way the config archive itself is kept.
+     */
+    private static final java.util.Map<Integer, byte[]> overrides = new java.util.HashMap<>();
     private static CacheArchive modelArchive;
 
     public int stackable;
@@ -103,7 +111,7 @@ public class ItemDefinition extends CachedNode implements EntityDefinition {
         if(definition != null) {
             return definition;
         }
-        byte[] data = definitionArchive.getFile(archiveGroupId, id);
+        byte[] data = overrides.containsKey(id) ? overrides.get(id) : definitionArchive.getFile(archiveGroupId, id);
         definition = new ItemDefinition();
         definition.id = id;
         if(data != null) {
@@ -241,6 +249,20 @@ public class ItemDefinition extends CachedNode implements EntityDefinition {
         rendered.maxHeight = stackSize;
         return rendered;
 
+    }
+
+    /**
+     * Uses {@code data} (a cache file's opcode stream) for item {@code id} from now on, and drops what was decoded or
+     * drawn from the old definition: the definition, its models, its inventory icons, and the interface and worn
+     * models that may show it.
+     */
+    public static void override(int id, byte[] data) {
+        overrides.put(id, data);
+        definitionCache.remove(id);
+        modelCache.remove(id);
+        imageCache.remove(id);
+        GameInterface.clearInterfaceCaches();
+        PlayerAppearance.clearPlayerModelCache();
     }
 
     public static void clearItemCache() {

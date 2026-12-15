@@ -19,6 +19,7 @@ import static org.lwjgl.opengl.GL13.glActiveTexture;
 import static org.lwjgl.opengl.GL15.*;
 import static org.lwjgl.opengl.GL20.glUniform1f;
 import static org.lwjgl.opengl.GL20.glUniform1i;
+import static org.lwjgl.opengl.GL20.glUniform3f;
 import static org.lwjgl.opengl.GL20.glUniformMatrix4fv;
 import static org.lwjgl.opengl.GL30.*;
 
@@ -46,6 +47,8 @@ public final class GpuSceneRenderer {
     private GlContext context;
     private ShaderProgram program;
     private int uniformViewProjection;
+    private int uniformCamera;
+    private int uniformPull;
     private int uniformFogStart;
     private int uniformFogEnd;
 
@@ -124,6 +127,8 @@ public final class GpuSceneRenderer {
         System.out.println("GPU renderer: " + glGetString(GL_RENDERER) + ", OpenGL " + glGetString(GL_VERSION));
         program = new ShaderProgram(Shaders.VERTEX, Shaders.FRAGMENT);
         uniformViewProjection = program.uniform("uViewProjection");
+        uniformCamera = program.uniform("uCamera");
+        uniformPull = program.uniform("uPull");
         uniformFogStart = program.uniform("uFogStart");
         uniformFogEnd = program.uniform("uFogEnd");
         program.use();
@@ -179,6 +184,7 @@ public final class GpuSceneRenderer {
 
         program.use();
         glUniformMatrix4fv(uniformViewProjection, false, matrix);
+        glUniform3f(uniformCamera, position.x, position.z, position.y);
         float fogEnd = fog ? drawDistanceTiles * 128f : 0f;
         glUniform1f(uniformFogStart, fogEnd * 0.7f);
         glUniform1f(uniformFogEnd, fogEnd);
@@ -209,20 +215,18 @@ public final class GpuSceneRenderer {
         upload(dynamicOpaqueVbo, dynamicOpaque);
         upload(dynamicAlphaVbo, dynamicAlpha);
 
-        // Each level is drawn a little nearer than the one below it, so that where they touch (the top of a wall
-        // and the floor resting on it) the upper level wins, as it does in painter's order. Within a level the
-        // ground is drawn a little further than its models, so that a model lying flat on it (a rug, a ripple)
-        // wins the same way.
+        // Each level is drawn a little nearer than the one below it, and within a level the ground a little
+        // further than its models, as painter's order settles where they touch (see LEVEL_PULL).
         glEnable(GL_POLYGON_OFFSET_FILL);
         for (int level = 0; level < StaticScene.LEVELS; level++) {
-            levelOffset(level, true);
+            levelDepth(level, true);
             staticScene.drawTerrain(level);
             if (level == 0 && extendedTerrain != null) {
                 extendedTerrain.draw();
             }
         }
         for (int level = 0; level < StaticScene.LEVELS; level++) {
-            levelOffset(level, false);
+            levelDepth(level, false);
             staticScene.drawOpaque(level);
             drawLevel(dynamicOpaqueVao, traversal.opaqueLevelStart, level);
         }
@@ -231,7 +235,7 @@ public final class GpuSceneRenderer {
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(false);
         for (int level = 0; level < StaticScene.LEVELS; level++) {
-            levelOffset(level, false);
+            levelDepth(level, false);
             staticScene.drawAlpha(level);
             drawLevel(dynamicAlphaVao, traversal.alphaLevelStart, level);
         }
@@ -267,13 +271,32 @@ public final class GpuSceneRenderer {
     }
 
     /**
-     * The depth offset of a level's ground or models: two steps nearer per level above the ground floor, and the
-     * ground one step further than the models standing on it. A step is one polygon-offset unit of slope and two of
-     * depth resolution, enough to settle faces that touch or are coplanar.
+     * How far, in world units, each level is drawn toward the camera beyond the one below it, so that where an upper
+     * level touches a lower one (a floor resting on the walls below, a staircase whose top lies in the floor above)
+     * the upper level wins, as painter's order paints it later. Moving vertices along the ray to the camera leaves
+     * them where they were on screen and keeps every ordering within a level. A constant polygon offset is no use
+     * here: its reach in world units shrinks with the square of the distance, so a margin that settles a coplanar
+     * tie close up is tens of units far away; and its slope term, scaled by each polygon's own slope, pulled the top
+     * pixel or two of every wall seen from above through the floor resting on it.
      */
-    private static void levelOffset(int level, boolean ground) {
-        int steps = (ground ? 1 : 0) - 2 * level;
-        glPolygonOffset(steps, 2 * steps);
+    private static final float LEVEL_PULL = 4f;
+    /**
+     * How much further than its ground a level's models are drawn toward the camera, so that a model lying on the
+     * ground (a rug, a ripple) or sunk a little into it wins, as it does in painter's order.
+     */
+    private static final float MODEL_PULL = 1f;
+
+    /**
+     * Sets up drawing a level's ground or its models. The ground floor's ground also keeps the polygon offset it
+     * always had, which the extended terrain beyond the region shares.
+     */
+    private void levelDepth(int level, boolean ground) {
+        glUniform1f(uniformPull, level * LEVEL_PULL + (ground ? 0f : MODEL_PULL));
+        if (ground && level == 0) {
+            glPolygonOffset(1f, 2f);
+        } else {
+            glPolygonOffset(0f, 0f);
+        }
     }
 
     private static void upload(int vbo, VertexStream stream) {

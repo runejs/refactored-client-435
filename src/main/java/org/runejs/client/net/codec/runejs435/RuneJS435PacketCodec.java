@@ -20,6 +20,7 @@ import org.runejs.client.net.codec.runejs435.decoder.chat.*;
 import org.runejs.client.net.codec.runejs435.decoder.config.*;
 import org.runejs.client.net.codec.runejs435.decoder.console.ReceiveConsoleCommandMessageDecoder;
 import org.runejs.client.net.codec.runejs435.decoder.console.ReceiveConsoleLogMessageDecoder;
+import org.runejs.client.net.codec.runejs435.decoder.definition.ReceiveDefinitionMessageDecoder;
 import org.runejs.client.net.codec.runejs435.decoder.misc.*;
 import org.runejs.client.net.codec.runejs435.decoder.region.*;
 import org.runejs.client.net.codec.runejs435.decoder.updating.*;
@@ -131,6 +132,7 @@ public class RuneJS435PacketCodec extends MessagePacketCodec {
         // console
         register(PacketType.RECEIVE_CONSOLE_COMMAND.getOpcode(), new ReceiveConsoleCommandMessageDecoder());
         register(PacketType.RECEIVE_CONSOLE_LOG.getOpcode(), new ReceiveConsoleLogMessageDecoder());
+        register(PacketType.RECEIVE_DEFINITION.getOpcode(), new ReceiveDefinitionMessageDecoder());
 
         // misc
         register(PacketType.LOGOUT.getOpcode(), new LogoutMessageDecoder());

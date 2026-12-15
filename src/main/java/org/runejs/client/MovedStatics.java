@@ -1148,7 +1148,7 @@ public class MovedStatics {
 	                    if(gameInterface.hasListeners && gameInterface.aClass1Array2661 != null && adjustedX <= mouseX && adjustedY <= mouseY && gameInterface.width + adjustedX > mouseX && mouseY < adjustedY + gameInterface.height) {
 	                        String class1 = "";
 	                        if(gameInterface.itemId != -1) {
-	                            ItemDefinition class40_sub5_sub16 = ItemDefinition.forId(gameInterface.itemId, 0);
+	                            ItemDefinition class40_sub5_sub16 = ItemDefinition.forId(gameInterface.itemId, 10);
 	                            class1 = Native.lightRed + class40_sub5_sub16.name;
 	                        }
 	                        for(int i_15_ = gameInterface.aClass1Array2661.length - 1; i_15_ >= 0; i_15_--) {

@@ -28,7 +28,7 @@ public class CutsceneCameraLookToMessageHandler implements MessageHandler<Cutsce
             int y = Game.cutsceneCamera.getLookAt().y;
             int z = Game.currentScene.getFloorDrawHeight(Player.worldLevel, x, y) - Game.cutsceneCamera.getLookAt().z;
 
-            Point3d cameraPos = Game.cutsceneCamera.getPosition();
+            Point3d cameraPos = Game.cutsceneCamera.getUnshakenPosition();
 
             int deltaX = x - cameraPos.x;
             int deltaY = y - cameraPos.y;

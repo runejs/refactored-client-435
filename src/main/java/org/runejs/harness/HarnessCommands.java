@@ -1,6 +1,11 @@
 package org.runejs.harness;
 
 import org.runejs.client.Game;
+import org.runejs.client.message.InboundMessage;
+import org.runejs.client.message.handler.MessageHandler;
+import org.runejs.client.net.PacketBuffer;
+import org.runejs.client.net.codec.MessageDecoder;
+import org.runejs.client.frame.ScreenController;
 import org.runejs.client.scene.SceneCamera;
 import org.runejs.client.GameSocket;
 import org.runejs.client.MovedStatics;
@@ -109,6 +114,15 @@ public final class HarnessCommands {
                 return interaction.clickMinimap(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
             case "say":
                 return interaction.say(Json.stringValue(request, "text"));
+            case "key":
+                return key(Json.intValue(request, "code", -1), Json.intValue(request, "down", 0) != 0);
+            case "deliver":
+                return deliver(Json.intValue(request, "opcode", -1), request.get("bytes"));
+            case "local_tile":
+                return CutsceneCameraView.localTile(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
+            case "resize":
+                shell.resize(Json.intValue(request, "width", -1), Json.intValue(request, "height", -1));
+                return status();
             case "screenshot":
                 return screenshot(Json.stringValue(request, "path"));
             case "animation":
@@ -134,6 +148,21 @@ public final class HarnessCommands {
         }
     }
 
+    /**
+     * Holds a key down or lets it go, by the client's own key code (81 is shift): what the client reads when it
+     * handles a click, such as an admin's shift-click on the minimap, which sends a move command instead of a walk.
+     */
+    private Map<String, Object> key(int code, boolean down) {
+        if (code < 0 || code >= MovedStatics.obfuscatedKeyStatus.length) {
+            throw new IllegalArgumentException("no key code " + code);
+        }
+        MovedStatics.obfuscatedKeyStatus[code] = down;
+        Map<String, Object> result = Json.object();
+        result.put("code", code);
+        result.put("down", down);
+        return result;
+    }
+
     private Map<String, Object> status() throws IOException {
         Map<String, Object> status = Json.object();
         status.put("mode", realtime ? "realtime" : "lockstep");
@@ -149,6 +178,14 @@ public final class HarnessCommands {
         GameSocket socket = MovedStatics.gameServerSocket;
         status.put("bytesSent", socket == null ? 0 : socket.bytesQueued());
         status.put("bytesReceived", socket == null ? 0 : socket.bytesRead());
+        Map<String, Object> screen = Json.object();
+        screen.put("mode", ScreenController.frameMode == null ? null : ScreenController.frameMode.name().toLowerCase());
+        screen.put("width", ScreenController.drawWidth);
+        screen.put("height", ScreenController.drawHeight);
+        status.put("screen", screen);
+        if (Perception.inGame()) {
+            status.put("cutscene", CutsceneCameraView.describe());
+        }
         if (Game.playerCamera != null) {
             Map<String, Object> camera = Json.object();
             camera.put("yaw", Game.playerCamera.getYaw());
@@ -430,6 +467,41 @@ public final class HarnessCommands {
         Map<String, Object> result = Json.object();
         result.put("index", index);
         result.put("value", VarPlayerDefinition.varPlayers[index]);
+        return result;
+    }
+
+    /**
+     * Hands a server message to the client's own decoder and handler, exactly as {@code IncomingPackets} does with
+     * one read off the socket: for messages the server has no way to send on request (a position hint arrow, say),
+     * so that the client's half can still be exercised in a live scene. The bytes are the packet's payload, without
+     * the opcode, and must be as long as the codec says the packet is.
+     */
+    private static Map<String, Object> deliver(int opcode, Object bytes) {
+        if (!(bytes instanceof List)) {
+            throw new IllegalArgumentException("deliver needs bytes: the packet's payload as a list of numbers");
+        }
+        List<?> payload = (List<?>) bytes;
+        MessageDecoder decoder = Game.packetCodec.getMessageDecoder(opcode);
+        if (decoder == null) {
+            throw new IllegalArgumentException("No decoder for opcode " + opcode);
+        }
+        int length = Game.packetCodec.getPacketLength(opcode);
+        if (length >= 0 && length != payload.size()) {
+            throw new IllegalArgumentException("Opcode " + opcode + " is " + length + " bytes long, not " + payload.size());
+        }
+        PacketBuffer buffer = new PacketBuffer(payload.size());
+        for (int i = 0; i < payload.size(); i++) {
+            buffer.buffer[i] = (byte) ((Number) payload.get(i)).intValue();
+        }
+        InboundMessage message = decoder.decode(buffer);
+        MessageHandler handler = Game.handlerRegistry.getMessageHandler(message.getClass());
+        if (handler == null) {
+            throw new IllegalStateException("No handler for " + message.getClass().getSimpleName());
+        }
+        handler.handle(message);
+        Map<String, Object> result = Json.object();
+        result.put("opcode", opcode);
+        result.put("message", message.getClass().getSimpleName());
         return result;
     }
 

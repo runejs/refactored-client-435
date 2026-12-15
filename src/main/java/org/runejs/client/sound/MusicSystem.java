@@ -322,6 +322,9 @@ public class MusicSystem {
 
 	private static boolean musicPlayerStarted() {
 		MusicSystem.timer = 20;
+		if (!AudioOutput.available()) {
+			return false;
+		}
 		try {
 			MusicSystem.midi = new MidiPlayer();
 			return true;

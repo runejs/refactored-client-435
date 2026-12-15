@@ -49,6 +49,10 @@ public class LoginScreen {
     public static ProducingGraphicsBuffer flameRightBackground;
     public static ProducingGraphicsBuffer aProducingGraphicsBuffer_1285;
     /**
+     * The bottom-right part as painted from the title image, before the mute button is copied into it.
+     */
+    private static int[] bottomRightBackground;
+    /**
      * Something to do with flames, maybe
      */
     public static int anInt2452 = 0;
@@ -574,13 +578,15 @@ public class LoginScreen {
             aProducingGraphicsBuffer_907.drawGraphics(offsetX + 128, offsetY, graphics);
             aProducingGraphicsBuffer_1206.drawGraphics(offsetX + 202, offsetY + 371, graphics);
             aProducingGraphicsBuffer_463.drawGraphics(offsetX, offsetY + 265, graphics);
+            boolean muteInBottomRight = paintMuteButton();
             aProducingGraphicsBuffer_1285.drawGraphics(offsetX + 562, offsetY + 265, graphics);
             aProducingGraphicsBuffer_2524.drawGraphics(offsetX + 128, offsetY + 171, graphics);
             aProducingGraphicsBuffer_1631.drawGraphics(offsetX + 562, offsetY + 171, graphics);
 
 
-            // Draw mute button
-            drawMuteButton(graphics);
+            if (!muteInBottomRight) {
+                muteButton.drawGraphics(muteButtonX(), muteButtonY(), graphics);
+            }
 
             if (MovedStatics.clearScreen) {
                 Game.gameCanvas.repaint();
@@ -592,33 +598,43 @@ public class LoginScreen {
         }
     }
 
+    private static int muteButtonX() {
+        return ScreenController.frameMode == ScreenMode.RESIZABLE ? ScreenController.drawWidth - 42 : 723;
+    }
+
+    private static int muteButtonY() {
+        return ScreenController.frameMode == ScreenMode.RESIZABLE ? ScreenController.drawHeight - 42 : 461;
+    }
+
     /**
-     * Draws the mute button in the correct position based on the screen mode.
+     * Paints the mute button, and copies it into the bottom-right part when it lies inside that part, as it always
+     * does in the fixed window. The parts go to the window one after another; a button drawn on top of the part as a
+     * draw of its own let the window show the part without it in between, so the icon flickered.
      *
-     * @param graphics The graphics context to draw on
+     * @return whether the button is in the bottom-right part, so it needs no draw of its own
      */
-    private static void drawMuteButton(Graphics graphics) {
+    private static boolean paintMuteButton() {
         muteButton.prepareRasterizer();
-        ImageRGB musicIcon = TabParts.GetPart("music");
-
-        int muteX, muteY;
-        if (ScreenController.frameMode == ScreenMode.RESIZABLE) {
-            muteX = ScreenController.drawWidth - 42;
-            muteY = ScreenController.drawHeight - 42;
-        } else {
-            muteX = 723; // Fixed position for the mute button in fixed mode
-            muteY = 461; // Fixed position for the mute button in fixed mode
-        }
-
         Rasterizer.drawFilledRectangle(0, 0, 42, 42, 0x4d4431);
         Rasterizer.drawUnfilledRectangle(0, 0, 42, 42, 0x242017);
-        musicIcon.drawImage(4, 3);
-
+        TabParts.GetPart("music").drawImage(4, 3);
         if (MusicSystem.musicVolume == 0) {
             Rasterizer.drawDiagonalLine(0, 0, 42, 42, 0xFF0000);
         }
 
-        muteButton.drawGraphics(muteX, muteY, graphics);
+        ProducingGraphicsBuffer part = aProducingGraphicsBuffer_1285;
+        int x = muteButtonX() - (offsetX + 562);
+        int y = muteButtonY() - (offsetY + 265);
+        boolean inside = x >= 0 && y >= 0 && x + muteButton.width <= part.width && y + muteButton.height <= part.height;
+        if (bottomRightBackground != null) {
+            System.arraycopy(bottomRightBackground, 0, part.pixels, 0, bottomRightBackground.length);
+        }
+        if (inside) {
+            for (int row = 0; row < muteButton.height; row++) {
+                System.arraycopy(muteButton.pixels, row * muteButton.width, part.pixels, (y + row) * part.width + x, muteButton.width);
+            }
+        }
+        return inside;
     }
 
     public static void setLoginScreenMessage(String line1, String line2, String line3) {
@@ -718,6 +734,7 @@ public class LoginScreen {
             titleImg.drawInverse(0, -265);
             aProducingGraphicsBuffer_1285.prepareRasterizer();
             titleImg.drawInverse(-562, -265);
+            bottomRightBackground = aProducingGraphicsBuffer_1285.pixels.clone();
             aProducingGraphicsBuffer_2524.prepareRasterizer();
             titleImg.drawInverse(-128, -171);
             aProducingGraphicsBuffer_1631.prepareRasterizer();
@@ -743,6 +760,7 @@ public class LoginScreen {
             titleImg.drawInverse(382, -265);
             aProducingGraphicsBuffer_1285.prepareRasterizer();
             titleImg.drawInverse(-180, -265);
+            bottomRightBackground = aProducingGraphicsBuffer_1285.pixels.clone();
             aProducingGraphicsBuffer_2524.prepareRasterizer();
             titleImg.drawInverse(254, -171);
             aProducingGraphicsBuffer_1631.prepareRasterizer();

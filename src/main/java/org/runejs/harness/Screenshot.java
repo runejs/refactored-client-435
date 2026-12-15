@@ -5,6 +5,8 @@ import org.runejs.client.LoginScreen;
 import org.runejs.client.MovedStatics;
 import org.runejs.client.ProducingGraphicsBuffer;
 import org.runejs.client.frame.ChatBox;
+import org.runejs.client.frame.ScreenController;
+import org.runejs.client.frame.ScreenMode;
 import org.runejs.client.frame.Minimap;
 
 import javax.imageio.ImageIO;
@@ -13,8 +15,9 @@ import java.io.File;
 import java.io.IOException;
 
 /**
- * Composes the fixed-mode frame from the client's off-screen buffers, exactly where the window would blit them:
- * the login screen's buffers while it shows ({@code LoginScreen.drawLoadingScreen}), the game's otherwise.
+ * Composes the frame from the client's off-screen buffers, exactly where the window would blit them: the login
+ * screen's buffers while it shows ({@code LoginScreen.drawLoadingScreen}), the game's otherwise. A resizable client
+ * draws its whole frame, interface and all, into the game screen buffer, so that buffer is the picture.
  * Evidence for a human, never the oracle.
  */
 public final class Screenshot {
@@ -43,6 +46,13 @@ public final class Screenshot {
             ImageIO.write(frame, "png", target);
             return;
         }
+        if (ScreenController.frameMode == ScreenMode.RESIZABLE && MovedStatics.gameScreenImageProducer != null) {
+            ProducingGraphicsBuffer whole = MovedStatics.gameScreenImageProducer;
+            BufferedImage resizable = new BufferedImage(whole.width, whole.height, BufferedImage.TYPE_INT_RGB);
+            blit(resizable, whole, 0, 0);
+            ImageIO.write(resizable, "png", target);
+            return;
+        }
         if (MovedStatics.aProducingGraphicsBuffer_2213 != null) {
             blit(frame, MovedStatics.aProducingGraphicsBuffer_2213, 0, 0);
         }
@@ -57,8 +67,8 @@ public final class Screenshot {
         if (buffer == null || buffer.pixels == null) {
             return;
         }
-        int width = Math.min(buffer.width, WIDTH - atX);
-        int height = Math.min(buffer.height, HEIGHT - atY);
+        int width = Math.min(buffer.width, frame.getWidth() - atX);
+        int height = Math.min(buffer.height, frame.getHeight() - atY);
         for (int y = 0; y < height; y++) {
             frame.setRGB(atX, atY + y, width, 1, buffer.pixels, y * buffer.width, buffer.width);
         }

@@ -51,9 +51,17 @@ final class TerrainEmitter {
         } else {
             int texture = tile.texture;
             emitter.markTexture(texture);
-            out.put(x1, hNE, y1, shadeColour(tile.colourNE), 1f, 1f, texture);
-            out.put(x0, hNW, y1, shadeColour(tile.colourNW), 0f, 1f, texture);
-            out.put(x1, hSE, y0, shadeColour(tile.colourSE), 1f, 0f, texture);
+            if (tile.flat) {
+                out.put(x1, hNE, y1, shadeColour(tile.colourNE), 1f, 1f, texture);
+                out.put(x0, hNW, y1, shadeColour(tile.colourNW), 0f, 1f, texture);
+                out.put(x1, hSE, y0, shadeColour(tile.colourSE), 1f, 0f, texture);
+            } else {
+                // renderPlainTile maps a sloped tile's north-east triangle from its own corners: origin on the
+                // north-east corner, u toward north-west, v toward south-east.
+                out.put(x1, hNE, y1, shadeColour(tile.colourNE), 0f, 0f, texture);
+                out.put(x0, hNW, y1, shadeColour(tile.colourNW), 1f, 0f, texture);
+                out.put(x1, hSE, y0, shadeColour(tile.colourSE), 0f, 1f, texture);
+            }
             out.put(x0, hSW, y0, shadeColour(tile.colourSW), 0f, 0f, texture);
             out.put(x1, hSE, y0, shadeColour(tile.colourSE), 1f, 0f, texture);
             out.put(x0, hNW, y1, shadeColour(tile.colourNW), 0f, 1f, texture);
@@ -61,8 +69,8 @@ final class TerrainEmitter {
     }
 
     /**
-     * Textures are mapped over the tile rather than per triangle; on a flat tile that is what the software path
-     * does as well.
+     * As in {@code renderShapedTile}, a flat tile maps its texture over the whole tile from the south-west corner,
+     * and a sloped one maps it onto each triangle separately, from its first vertex along its second and third.
      */
     void shapedTile(VertexStream out, ComplexTile tile, int tileX, int tileY) {
         int[] hsl2rgb = Rasterizer3D.hsl2rgb;
@@ -88,9 +96,15 @@ final class TerrainEmitter {
                 shapedVertex(out, tile, c, opaqueColour(hsl2rgb[Scene.adjustLightness(average, tile.triangleHSLC[triangle]) & 0xffff]), 0, 0, -1);
             } else {
                 emitter.markTexture(texture);
-                shapedVertex(out, tile, a, shadeColour(tile.triangleHSLA[triangle]), originX, originY, texture);
-                shapedVertex(out, tile, b, shadeColour(tile.triangleHSLB[triangle]), originX, originY, texture);
-                shapedVertex(out, tile, c, shadeColour(tile.triangleHSLC[triangle]), originX, originY, texture);
+                if (tile.flat) {
+                    shapedVertex(out, tile, a, shadeColour(tile.triangleHSLA[triangle]), originX, originY, texture);
+                    shapedVertex(out, tile, b, shadeColour(tile.triangleHSLB[triangle]), originX, originY, texture);
+                    shapedVertex(out, tile, c, shadeColour(tile.triangleHSLC[triangle]), originX, originY, texture);
+                } else {
+                    texturedVertex(out, tile, a, shadeColour(tile.triangleHSLA[triangle]), 0f, 0f, texture);
+                    texturedVertex(out, tile, b, shadeColour(tile.triangleHSLB[triangle]), 1f, 0f, texture);
+                    texturedVertex(out, tile, c, shadeColour(tile.triangleHSLC[triangle]), 0f, 1f, texture);
+                }
             }
         }
     }
@@ -100,6 +114,10 @@ final class TerrainEmitter {
         int height = tile.originalVertexY[vertex];
         int north = tile.originalVertexZ[vertex];
         out.put(x, height, north, colour, (x - originX) / 128f, (north - originY) / 128f, texture);
+    }
+
+    private static void texturedVertex(VertexStream out, ComplexTile tile, int vertex, int colour, float u, float v, int texture) {
+        out.put(tile.originalVertexX[vertex], tile.originalVertexY[vertex], tile.originalVertexZ[vertex], colour, u, v, texture);
     }
 
     private static int opaqueColour(int rgb) {

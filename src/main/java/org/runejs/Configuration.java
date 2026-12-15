@@ -40,6 +40,13 @@ public class Configuration {
      */
     public static int RELEASE_VERSION = 0;
 
+    /**
+     * What this client can take that the 435 client could not, as bits sent with the release version (its high 16
+     * bits): {@link #FEATURE_DEFINITIONS}. A server sends a feature's packets only to a client that has its bit.
+     */
+    public static final int FEATURE_DEFINITIONS = 1;
+    public static final int FEATURES = FEATURE_DEFINITIONS;
+
     /** Whether this is a release build, made for one server by {@code ./gradlew releaseJar}. */
     public static boolean isRelease() {
         return RELEASE != null;

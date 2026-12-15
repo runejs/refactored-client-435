@@ -1,5 +1,7 @@
 package org.runejs.client.message.handler.rs435;
 
+import org.runejs.client.message.handler.rs435.definition.ReceiveDefinitionMessageHandler;
+import org.runejs.client.message.inbound.definition.ReceiveDefinitionMessage;
 import org.runejs.client.message.handler.MessageHandlerRegistry;
 import org.runejs.client.message.handler.rs435.audio.*;
 import org.runejs.client.message.handler.rs435.camera.*;
@@ -68,6 +70,7 @@ public class RS435HandlerRegistry extends MessageHandlerRegistry {
         // console
         register(ReceiveConsoleCommandMessage.class, new ReceiveConsoleCommandMessageHandler());
         register(ReceiveConsoleLogMessage.class, new ReceiveConsoleLogMessageHandler());
+        register(ReceiveDefinitionMessage.class, new ReceiveDefinitionMessageHandler());
 
         // misc
         register(LogoutMessage.class, new LogoutMessageHandler());
