@@ -106,6 +106,14 @@ public final class HarnessCommands {
                 return Perception.look(Json.intValue(request, "radius", DEFAULT_RADIUS));
             case "menu":
                 return interaction.hoverOver(EntityRef.parse(Json.stringValue(request, "entity"))).toJson();
+            case "press":
+                interaction.press(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
+                return Interaction.camera();
+            case "hover":
+                interaction.hover(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
+                return Interaction.camera();
+            case "open_menu":
+                return interaction.openMenu(EntityRef.parse(Json.stringValue(request, "entity")));
             case "click":
                 return interaction.click(EntityRef.parse(Json.stringValue(request, "entity")), Json.stringValue(request, "option"));
             case "click_tile":
@@ -178,6 +186,16 @@ public final class HarnessCommands {
         GameSocket socket = MovedStatics.gameServerSocket;
         status.put("bytesSent", socket == null ? 0 : socket.bytesQueued());
         status.put("bytesReceived", socket == null ? 0 : socket.bytesRead());
+        if (MovedStatics.menuOpen) {
+            Map<String, Object> menu = Json.object();
+            menu.put("area", MovedStatics.menuScreenArea);
+            menu.put("x", MovedStatics.menuOffsetX);
+            menu.put("y", Game.menuOffsetY);
+            menu.put("width", MovedStatics.menuWidth);
+            menu.put("height", MovedStatics.menuHeight);
+            menu.put("rows", MovedStatics.menuActionRow);
+            status.put("menu", menu);
+        }
         Map<String, Object> screen = Json.object();
         screen.put("mode", ScreenController.frameMode == null ? null : ScreenController.frameMode.name().toLowerCase());
         screen.put("width", ScreenController.drawWidth);

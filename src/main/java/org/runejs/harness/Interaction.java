@@ -410,6 +410,20 @@ public final class Interaction {
     }
 
     /**
+     * Opens the right-click menu on {@code ref}: points at it, then presses and releases the right button there. The
+     * client opens the menu on its next loop iteration, placed where it places any menu, which is what a screenshot
+     * of it shows.
+     */
+    public Map<String, Object> openMenu(EntityRef ref) {
+        Hover hover = hoverOver(ref);
+        MouseEvent pressed = new MouseEvent(Game.gameCanvas, MouseEvent.MOUSE_PRESSED, 0L, 0, hover.screenX, hover.screenY, 1, false, MouseEvent.BUTTON3);
+        MouseEvent released = new MouseEvent(Game.gameCanvas, MouseEvent.MOUSE_RELEASED, 0L, 0, hover.screenX, hover.screenY, 1, false, MouseEvent.BUTTON3);
+        Game.mouseHandler.mousePressed(pressed);
+        Game.mouseHandler.mouseReleased(released);
+        return hover.toJson();
+    }
+
+    /**
      * A left click at a screen position, delivered as the press and release the AWT canvas would deliver. The
      * client consumes it on its next loop iteration.
      */
