@@ -12,7 +12,8 @@ import org.runejs.client.util.Signlink;
 public class PcmPlayer implements Runnable {
 
 	private static int[] samples = new int[256];
-	private boolean aBoolean1820;
+	/** Set to ask the player's thread to close the line; it clears it when done. */
+	private volatile boolean aBoolean1820;
 	private long aLong1821;
 	private int anInt1822;
 	private int anInt1823;
@@ -132,18 +133,19 @@ public class PcmPlayer implements Runnable {
 		arg0.putThreadNode(10, this);
 	}
 
+	/**
+	 * Asks the player's thread to close the line and waits for it, but not for longer than {@link #STOP_WAIT_MS}: a
+	 * thread stuck in Java Sound must not keep the client from closing.
+	 */
 	public void stop() {
-		synchronized (this) {
-			aBoolean1820 = true;
-		}
-		for (;;) {
-			synchronized (this) {
-				if (!aBoolean1820)
-					break;
-			}
+		aBoolean1820 = true;
+		long giveUpAt = System.currentTimeMillis() + STOP_WAIT_MS;
+		while (aBoolean1820 && System.currentTimeMillis() < giveUpAt) {
 			MovedStatics.threadSleep(50L);
 		}
 	}
+
+	private static final long STOP_WAIT_MS = 2000L;
 
 	private void write() {
 		for (int i = 0; i < 256; i++) {
