@@ -9,6 +9,7 @@ import org.runejs.client.cache.media.gameInterface.GameInterfaceType;
 import org.runejs.client.cache.media.gameInterface.InterfaceModelType;
 import org.runejs.client.frame.ChatBox;
 import org.runejs.client.frame.ScreenController;
+import org.runejs.client.frame.ScreenMode;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -20,8 +21,10 @@ import java.util.Map;
  *
  * {@code MovedStatics.handleInterfaceActions} walks an interface's children from a region's top-left corner,
  * offsetting each child by its parent's position and scroll; the same walk here yields where every widget is, so
- * that a widget can be pointed at and its text read. The regions are the fixed-mode ones the client passes to that
- * walk: the 3D view for a screen interface, the whole frame for a fullscreen one, the tab area, and the chatbox.
+ * that a widget can be pointed at and its text read. The regions are the ones the client passes to that walk: the
+ * 3D view for a screen interface, the whole frame for a fullscreen one, the tab area, and the chatbox. A resizable
+ * client moves the screen interface and the tab area with the window; they are taken from the same calculations
+ * its {@code processRightClick} and {@code ScreenController.handleTabClick} make.
  */
 public final class Widgets {
     private static final int[] GAME_AREA = {4, 4, 516, 338};
@@ -187,12 +190,40 @@ public final class Widgets {
         int[] chat = {CHAT_LEFT, chatTop, CHAT_LEFT + CHAT_WIDTH, chatTop + CHAT_HEIGHT};
 
         collect("fullscreen", GameInterfaceArea.GAME_AREA, GameInterface.fullscreenInterfaceId, FULLSCREEN, widgets);
-        collect("screen", GameInterfaceArea.GAME_AREA, GameInterface.gameScreenInterfaceId, GAME_AREA, widgets);
+        collect("screen", GameInterfaceArea.GAME_AREA, GameInterface.gameScreenInterfaceId, gameArea(), widgets);
         int tabInterface = GameInterface.tabAreaInterfaceId != -1 ? GameInterface.tabAreaInterfaceId : currentTabInterface();
-        collect("tabArea", GameInterfaceArea.TAB_AREA, tabInterface, TAB_AREA, widgets);
+        collect("tabArea", GameInterfaceArea.TAB_AREA, tabInterface, tabArea(), widgets);
         collect("dialogue", GameInterfaceArea.PERMANENT_CHAT_BOX_WIDGET, ChatBox.dialogueId, chat, widgets);
         collect("chatbox", GameInterfaceArea.CHAT_AREA, GameInterface.chatboxInterfaceId, chat, widgets);
         return widgets;
+    }
+
+    private static boolean resizable() {
+        return ScreenController.frameMode == ScreenMode.RESIZABLE;
+    }
+
+    /**
+     * Where a screen interface is hit-tested: the fixed 3D view, or in a resizable client that view moved by the
+     * offset {@code processRightClick} subtracts from the mouse.
+     */
+    private static int[] gameArea() {
+        if (!resizable()) {
+            return GAME_AREA;
+        }
+        int xOffset = ScreenController.drawWidth / 2 - 512 / 2 - 234 / 3;
+        int yOffset = ScreenController.drawHeight / 2 - 334 / 2 - 184 / 2;
+        return new int[] {GAME_AREA[0] + xOffset, GAME_AREA[1] + yOffset, GAME_AREA[2] + xOffset, GAME_AREA[3] + yOffset};
+    }
+
+    /**
+     * Where the tab interface is: the fixed tab area, or in a resizable client the box the side bar centres it in.
+     */
+    private static int[] tabArea() {
+        if (!resizable()) {
+            return TAB_AREA;
+        }
+        int[] box = ScreenController.tabProducer.getTabInterfaceCoordSize(ScreenController.drawWidth - 241, ScreenController.drawHeight - 334);
+        return new int[] {box[0], box[1], box[0] + box[2], box[1] + box[3]};
     }
 
     private static int currentTabInterface() {

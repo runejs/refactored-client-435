@@ -157,6 +157,15 @@ public class MovedStatics {
     public static int tempHoveredWidgetChildId = -1;
     public static int[] directions = new int[]{768, 1024, 1280, 512, 1536, 256, 0, 1792};
     public static int menuScreenArea;
+    /**
+     * The menu's area when, in fixed mode, it is too big for the area it was opened in (a tab-area menu is drawn in
+     * the 190-pixel tab buffer, so a row wider than that, as the debug context menu's item ids make, cannot fit):
+     * the whole frame, in frame coordinates, drawn over everything from {@link #frameMenuBuffer}.
+     */
+    public static final int MENU_AREA_FRAME = 3;
+    private static final int FIXED_FRAME_WIDTH = 765;
+    private static final int FIXED_FRAME_HEIGHT = 503;
+    private static ProducingGraphicsBuffer frameMenuBuffer;
     public static ProducingGraphicsBuffer framePieceTop;
     public static TypeFace fontNormal;
     /**
@@ -2751,6 +2760,74 @@ public class MovedStatics {
         return plane;
     }
 
+    /**
+     * Whether a menu of this size fits the fixed-mode area it was opened in ({@link #menuScreenArea} 0 to 2).
+     */
+    private static boolean menuFitsArea(int width, int height) {
+        if(menuScreenArea == 0)
+            return width <= 512 && height <= 334;
+        if(menuScreenArea == 1)
+            return width <= 190 && height <= 261;
+        if(menuScreenArea == 2)
+            return width <= 479 && height <= 96;
+        return true;
+    }
+
+    /**
+     * Places a menu that does not fit its area over the whole fixed frame instead, centred on the click like any
+     * menu and kept inside the frame.
+     */
+    private static void openFrameMenu(int width, int height) {
+        menuScreenArea = MENU_AREA_FRAME;
+        int x = MouseHandler.clickX - width / 2;
+        if(x + width > FIXED_FRAME_WIDTH)
+            x = FIXED_FRAME_WIDTH - width;
+        if(x < 0)
+            x = 0;
+        int y = MouseHandler.clickY;
+        if(y + height > FIXED_FRAME_HEIGHT)
+            y = FIXED_FRAME_HEIGHT - height;
+        if(y < 0)
+            y = 0;
+        menuOffsetX = x;
+        Game.menuOffsetY = y;
+    }
+
+    /**
+     * Draws a menu opened over the whole frame ({@link #MENU_AREA_FRAME}) on top of everything else, from a buffer of
+     * its own; the areas it covers are redrawn when it closes. Called last in a fixed-mode frame.
+     */
+    public static void drawFrameMenu() {
+        if(!menuOpen || menuScreenArea != MENU_AREA_FRAME)
+            return;
+        ProducingGraphicsBuffer buffer = frameMenuBuffer();
+        int[] pixels = Rasterizer.destinationPixels;
+        int pixelsWidth = Rasterizer.destinationWidth;
+        int pixelsHeight = Rasterizer.destinationHeight;
+        buffer.prepareRasterizer();
+        Rasterizer.drawFilledRectangle(0, 0, menuWidth, menuHeight, 0);
+        drawMenu(menuOffsetX, Game.menuOffsetY);
+        Rasterizer.prepare(pixels, pixelsWidth, pixelsHeight);
+        try {
+            buffer.drawGraphics(menuOffsetX, Game.menuOffsetY, Game.gameCanvas.getGraphics());
+        } catch(Exception exception) {
+            Game.gameCanvas.repaint();
+        }
+    }
+
+    /**
+     * The buffer a whole-frame menu is drawn into, sized to the open menu; null when no such menu is open.
+     */
+    public static ProducingGraphicsBuffer frameMenu() {
+        return menuOpen && menuScreenArea == MENU_AREA_FRAME ? frameMenuBuffer : null;
+    }
+
+    private static ProducingGraphicsBuffer frameMenuBuffer() {
+        if(frameMenuBuffer == null || frameMenuBuffer.width != menuWidth || frameMenuBuffer.height != menuHeight)
+            frameMenuBuffer = createGraphicsBuffer(menuWidth, menuHeight, Game.gameCanvas);
+        return frameMenuBuffer;
+    }
+
     public static void determineMenuSize() {
         int width = TypeFace.fontBold.getStringWidth(English.chooseOption);
         for(int i = 0; i < menuActionRow; i++) {
@@ -2817,23 +2894,24 @@ public class MovedStatics {
                     x = -width + 479;
                 menuOffsetX = x;
             }
+            if(menuOpen && !menuFitsArea(width, height)) {
+                openFrameMenu(width, height);
+            }
 
-        } else if(MouseHandler.clickX > 0 && MouseHandler.clickY > 0 && MouseHandler.clickX < GameShell.clientFrame.getWidth() && MouseHandler.clickY < GameShell.clientFrame.getHeight()) {
-                        menuScreenArea = 0;
+        } else if(MouseHandler.clickX > 0 && MouseHandler.clickY > 0 && MouseHandler.clickX < ScreenController.drawWidth && MouseHandler.clickY < ScreenController.drawHeight) {
+            // A resizable client draws the menu over its whole drawable area: keep it inside that, the way the fixed
+            // client keeps a menu inside its area.
+            menuScreenArea = 0;
             int x = -(width / 2) + -4 + MouseHandler.clickX;
-            if(width + x > GameShell.clientFrame.getWidth() - 4)
-                x = GameShell.clientFrame.getWidth() - 4;
+            if(width + x > ScreenController.drawWidth)
+                x = ScreenController.drawWidth - width;
             if(x < 0)
                 x = 0;
             int y = MouseHandler.clickY + -4;
-            if(y + height > GameShell.clientFrame.getHeight() - 4)
-                y = GameShell.clientFrame.getHeight() - 4;
-            if(y + height > ScreenController.frameHeight-22)
-                y = ScreenController.frameHeight-22 - height;
+            if(y + height > ScreenController.drawHeight)
+                y = ScreenController.drawHeight - height;
             if(y < 0)
                 y = 0;
-            if(width + x > ScreenController.drawWidth)
-                x = ScreenController.drawWidth - width;
             menuOpen = true;
             menuOffsetX = x;
             Game.menuOffsetY = y;
@@ -3058,6 +3136,8 @@ public class MovedStatics {
                     x -= 17;
                 }
                 if(-10 + menuOffsetX > x || 10 + menuWidth + menuOffsetX < x || y < Game.menuOffsetY + -10 || y > Game.menuOffsetY + menuHeight + 10) {
+                    if(menuScreenArea == MENU_AREA_FRAME)
+                        clearScreen = true;
                     if(menuScreenArea == 1)
                         GameInterface.redrawTabArea = true;
                     menuOpen = false;
@@ -3131,6 +3211,8 @@ public class MovedStatics {
 
                 if(menuScreenArea == 1)
                     GameInterface.redrawTabArea = true;
+                if(menuScreenArea == MENU_AREA_FRAME)
+                    clearScreen = true;
 
                 menuOpen = false;
 
