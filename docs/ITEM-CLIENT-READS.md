@@ -140,7 +140,9 @@ Live correctly after packet 86, because they are read on every use: names in men
 
 Ids beyond the cache (`id >= ItemDefinition.count`) work everywhere through `overrides`, except the chat-box item search and the console's `SearchCommand`, which stop at `count`.
 
-**Latent bug found while mapping:** for IF3 components with listener options and an item, `MovedStatics` (~l.1151) calls `ItemDefinition.forId(gameInterface.itemId, 0)`, archive group **0**, not 10. If that item is not cached yet, it decodes a file from the wrong group and **caches it under the item's id**, poisoning name, options and model for every other use until the cache is cleared. It should be 10. Not fixed here; this is a research change only.
+**Latent bug found while mapping:** for IF3 components with listener options and an item, `MovedStatics` (~l.1151) calls `ItemDefinition.forId(gameInterface.itemId, 0)`, archive group **0**, not 10. If that item is not cached yet, it decodes a file from the wrong group and **caches it under the item's id**, poisoning name, options and model for every other use until the cache is cleared. It should be 10. Fixed in 805fa47a.
+
+The bug was latent: the path is **unreachable with the 435 cache**. A logged-in client decoded all 469 interfaces in the cache and found 0 IF3 components, so none with listener options, and the menu block runs only for `if3 && hasListeners && options && itemId != -1`. It matters once interfaces become data (IF3 interfaces added to the cache or sent by a server, which rune-js-cache-data's plan reaches later). From then on, any item lookup must use group 10.
 
 ## 5. Per-stack data: what it would take
 
