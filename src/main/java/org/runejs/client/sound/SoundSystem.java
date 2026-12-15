@@ -42,9 +42,11 @@ public class SoundSystem {
 	 */
 	public static void initialiseSound(Signlink signlink) {
 		try {
-			PcmPlayer player = new PcmPlayer();
-			player.method222(signlink, 2048);
-			SoundSystem.pcmPlayer = player;
+			if (AudioOutput.available()) {
+				PcmPlayer player = new PcmPlayer();
+				player.method222(signlink, 2048);
+				SoundSystem.pcmPlayer = player;
+			}
 		} catch (Throwable throwable) {
 			/*
 			 * Vastly simplified, it used to create new PcmPlayerBase(8000) in addition
@@ -55,7 +57,10 @@ public class SoundSystem {
 		}
 		
 		PcmStreamMixer mixer = new PcmStreamMixer();
-		PcmPlayer.setMixer(mixer);
+		if (AudioOutput.available()) {
+			// Without audio output nothing plays the mix, and PcmPlayer is never even loaded.
+			PcmPlayer.setMixer(mixer);
+		}
 		SoundSystem.pcmStreamMixer = mixer;
 	}
 	

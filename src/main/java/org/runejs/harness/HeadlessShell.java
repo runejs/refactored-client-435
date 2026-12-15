@@ -7,6 +7,7 @@ import org.runejs.client.MovedStatics;
 import org.runejs.client.frame.ScreenController;
 import org.runejs.client.frame.ScreenMode;
 import org.runejs.client.renderer.SoftwareRenderer;
+import org.runejs.client.sound.AudioOutput;
 import org.runejs.client.util.Signlink;
 import org.runejs.client.util.Timer;
 
@@ -72,6 +73,8 @@ public final class HeadlessShell implements GameErrorHandler {
      * minus the frame, the focus plumbing and the timer.
      */
     public void boot(InetAddress serverAddress) throws Exception {
+        // Nobody listens to a headless client, and opening the audio devices can hang it before it connects.
+        AudioOutput.disable();
         Game.clientVersion = CLIENT_VERSION;
         // Without a window, a resizable client's drawable area is ScreenController's frame size (900x637 until
         // resized); a fixed one is the classic 765x503.
