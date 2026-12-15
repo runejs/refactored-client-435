@@ -32,6 +32,12 @@ public final class HeadlessShell implements GameErrorHandler {
 
     private static final int WIDTH = 765;
     private static final int HEIGHT = 503;
+    /**
+     * The smallest drawable area a resizable client is given: the fixed frame's size. (The real window stops at
+     * 900x637 including its borders.)
+     */
+    private static final int MIN_RESIZABLE_WIDTH = 765;
+    private static final int MIN_RESIZABLE_HEIGHT = 503;
     private static final int CLIENT_VERSION = 435;
     private static final int CACHE_INDEX_COUNT = 13;
     private static final int FILE_STORE_ID = 32;
@@ -67,15 +73,19 @@ public final class HeadlessShell implements GameErrorHandler {
      */
     public void boot(InetAddress serverAddress) throws Exception {
         Game.clientVersion = CLIENT_VERSION;
-        MovedStatics.width = WIDTH;
-        MovedStatics.height = HEIGHT;
-        ScreenController.frameMode(ScreenMode.FIXED);
+        // Without a window, a resizable client's drawable area is ScreenController's frame size (900x637 until
+        // resized); a fixed one is the classic 765x503.
+        ScreenController.frameMode(Configuration.RESIZABLE ? ScreenMode.RESIZABLE : ScreenMode.FIXED);
+        int width = Configuration.RESIZABLE ? ScreenController.drawWidth : WIDTH;
+        int height = Configuration.RESIZABLE ? ScreenController.drawHeight : HEIGHT;
+        MovedStatics.width = width;
+        MovedStatics.height = height;
 
         MovedStatics.signlink = Game.signlink = new Signlink(true, null, serverAddress, FILE_STORE_ID, "client435", CACHE_INDEX_COUNT);
 
         Game.renderer = new SoftwareRenderer();
         Game.gameCanvas = new Canvas();
-        Game.gameCanvas.setSize(WIDTH, HEIGHT);
+        Game.gameCanvas.setSize(width, height);
         MovedStatics.aProducingGraphicsBuffer_2213 = MovedStatics.createGraphicsBuffer(MovedStatics.width, MovedStatics.height, Game.gameCanvas);
         Game.isClientFocused = true;
 
@@ -128,6 +138,25 @@ public final class HeadlessShell implements GameErrorHandler {
      * Renders one frame into the off-screen buffers. Rendering is where the client decides what is under the mouse
      * and assembles the option menu, so anything that reads the menu must draw first.
      */
+    /**
+     * Resizes a resizable client's drawable area, as dragging the window's corner would.
+     */
+    public void resize(int width, int height) {
+        if (ScreenController.frameMode != ScreenMode.RESIZABLE) {
+            throw new IllegalStateException("Only a resizable client can be resized; set game.resizable in the config");
+        }
+        if (width < MIN_RESIZABLE_WIDTH || height < MIN_RESIZABLE_HEIGHT) {
+            throw new IllegalArgumentException("A resizable client is at least " + MIN_RESIZABLE_WIDTH + "x" + MIN_RESIZABLE_HEIGHT);
+        }
+        ScreenController.frameWidth = width;
+        ScreenController.frameHeight = height;
+        MovedStatics.width = width;
+        MovedStatics.height = height;
+        Game.gameCanvas.setSize(width, height);
+        MovedStatics.aProducingGraphicsBuffer_2213 = MovedStatics.createGraphicsBuffer(width, height, Game.gameCanvas);
+        ScreenController.setBounds();
+    }
+
     public void draw() {
         frames++;
         game.draw();

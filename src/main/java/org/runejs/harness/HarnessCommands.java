@@ -1,6 +1,7 @@
 package org.runejs.harness;
 
 import org.runejs.client.Game;
+import org.runejs.client.frame.ScreenController;
 import org.runejs.client.scene.SceneCamera;
 import org.runejs.client.GameSocket;
 import org.runejs.client.MovedStatics;
@@ -111,6 +112,9 @@ public final class HarnessCommands {
                 return interaction.say(Json.stringValue(request, "text"));
             case "key":
                 return key(Json.intValue(request, "code", -1), Json.intValue(request, "down", 0) != 0);
+            case "resize":
+                shell.resize(Json.intValue(request, "width", -1), Json.intValue(request, "height", -1));
+                return status();
             case "screenshot":
                 return screenshot(Json.stringValue(request, "path"));
             case "animation":
@@ -166,6 +170,11 @@ public final class HarnessCommands {
         GameSocket socket = MovedStatics.gameServerSocket;
         status.put("bytesSent", socket == null ? 0 : socket.bytesQueued());
         status.put("bytesReceived", socket == null ? 0 : socket.bytesRead());
+        Map<String, Object> screen = Json.object();
+        screen.put("mode", ScreenController.frameMode == null ? null : ScreenController.frameMode.name().toLowerCase());
+        screen.put("width", ScreenController.drawWidth);
+        screen.put("height", ScreenController.drawHeight);
+        status.put("screen", screen);
         if (Game.playerCamera != null) {
             Map<String, Object> camera = Json.object();
             camera.put("yaw", Game.playerCamera.getYaw());
