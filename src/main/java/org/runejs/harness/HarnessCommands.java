@@ -13,6 +13,7 @@ import org.runejs.client.cache.def.VarPlayerDefinition;
 import org.runejs.client.cache.media.AnimationSequence;
 import org.runejs.client.media.renderable.actor.Player;
 import org.runejs.client.sound.MusicRecorder;
+import org.runejs.client.sound.MusicSoundbank;
 import org.runejs.client.sound.MusicSystem;
 
 import java.awt.event.KeyEvent;
@@ -239,6 +240,9 @@ public final class HarnessCommands {
         music.put("playing", MusicSystem.playing());
         File recording = MusicRecorder.recording();
         music.put("recording", recording == null ? null : recording.getAbsolutePath());
+        // The game's soundbank in the client's own synthesizer, or null for the system's MIDI receiver
+        music.put("soundbank", MusicSystem.playerStarted() ? MusicSoundbank.source() : null);
+        music.put("standIns", MusicSoundbank.standIns());
         MusicSystem.LoadedMusic loaded = MusicSystem.lastLoaded;
         if (loaded == null) {
             music.put("loaded", null);

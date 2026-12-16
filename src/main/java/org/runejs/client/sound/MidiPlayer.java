@@ -9,6 +9,8 @@ import javax.sound.midi.Receiver;
 import javax.sound.midi.Sequence;
 import javax.sound.midi.Sequencer;
 import javax.sound.midi.ShortMessage;
+import javax.sound.midi.Soundbank;
+import javax.sound.midi.Synthesizer;
 
 /**
  * An implementation of a MidiPlayer. This is the code from Revision #435 which has been cleaned up, combined into a class and uses some comments from Dane who released a standalone MIDI player for 317..
@@ -50,6 +52,12 @@ public class MidiPlayer implements Receiver {
 	 */
 	private static Sequencer sequencer;
 
+	/**
+	 * The software synthesizer playing the game's soundbank, when there is one; null when the music goes to the
+	 * system's default MIDI receiver instead.
+	 */
+	private static Synthesizer synthesizer;
+
 	private static int getChannelVolume(int channel) {
 		int data = MidiPlayer.volumes[channel];
 		data = (data * MidiPlayer.volume >> 8) * data;
@@ -61,7 +69,7 @@ public class MidiPlayer implements Receiver {
 	 */
 	public MidiPlayer() {
 		try {
-			receiver = MusicRecorder.enabled() ? MusicRecorder.open() : MidiSystem.getReceiver();
+			receiver = openReceiver();
 			sequencer = MidiSystem.getSequencer(false);
 			sequencer.getTransmitter().setReceiver(this);
 			sequencer.open();
@@ -69,6 +77,32 @@ public class MidiPlayer implements Receiver {
 		} catch (Exception exception) {
 			MusicSystem.stop_();
 		}
+	}
+
+	/**
+	 * Where the music goes. With the game's soundbank: Java's software synthesizer playing it, the same on every
+	 * machine. Without it (or if it cannot be played), the system's default MIDI receiver, as the 435 client did. A
+	 * recording client (see {@link MusicRecorder}) gets its synthesizer from the recorder either way.
+	 */
+	private static Receiver openReceiver() throws Exception {
+		Soundbank soundbank = MusicSoundbank.configured();
+		if (soundbank != null) {
+			Synthesizer synth = null;
+			try {
+				synth = MusicRecorder.enabled() ? MusicRecorder.openSynthesizer() : MidiSystem.getSynthesizer();
+				if (!synth.isOpen()) {
+					synth.open();
+				}
+				MusicSoundbank.install(synth, soundbank);
+				synthesizer = synth;
+				return synth.getReceiver();
+			} catch (Exception exception) {
+				if (synth != null) {
+					synth.close();
+				}
+			}
+		}
+		return MusicRecorder.enabled() ? MusicRecorder.openSynthesizer().getReceiver() : MidiSystem.getReceiver();
 	}
 
 	@Override
@@ -127,6 +161,10 @@ public class MidiPlayer implements Receiver {
 		if (receiver != null) {
 			receiver.close();
 			receiver = null;
+		}
+		if (synthesizer != null) {
+			synthesizer.close();
+			synthesizer = null;
 		}
 	}
 

@@ -6,7 +6,6 @@ import java.io.RandomAccessFile;
 import java.util.Map;
 
 import javax.sound.midi.MidiSystem;
-import javax.sound.midi.Receiver;
 import javax.sound.midi.Synthesizer;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
@@ -45,15 +44,15 @@ public final class MusicRecorder {
     }
 
     /**
-     * Opens the synthesizer as a stream, starts the thread that writes it to the file and returns its receiver.
+     * Opens the synthesizer as a stream and starts the thread that writes it to the file. The synthesizer is open
+     * when this returns, with its built-in soundbank; the caller may swap that for the game's.
      */
-    static Receiver open() throws Exception {
+    static Synthesizer openSynthesizer() throws Exception {
         File file = new File(System.getProperty(PROPERTY));
         Synthesizer synthesizer = MidiSystem.getSynthesizer();
         Class<?> audioSynthesizer = Class.forName("com.sun.media.sound.AudioSynthesizer");
         AudioInputStream stream = (AudioInputStream) audioSynthesizer.getMethod("openStream", AudioFormat.class, Map.class)
                 .invoke(synthesizer, FORMAT, null);
-        Receiver receiver = synthesizer.getReceiver();
 
         File parent = file.getAbsoluteFile().getParentFile();
         if (parent != null) {
@@ -67,7 +66,7 @@ public final class MusicRecorder {
         Thread writer = new Thread(() -> pump(stream, out), "music-record");
         writer.setDaemon(true);
         writer.start();
-        return receiver;
+        return synthesizer;
     }
 
     private static void pump(AudioInputStream stream, RandomAccessFile out) {
