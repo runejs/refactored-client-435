@@ -40,7 +40,7 @@ public final class HeadlessShell implements GameErrorHandler {
     private static final int MIN_RESIZABLE_WIDTH = 765;
     private static final int MIN_RESIZABLE_HEIGHT = 503;
     private static final int CLIENT_VERSION = 435;
-    private static final int CACHE_INDEX_COUNT = 13;
+    private static final int CACHE_INDEX_COUNT = Game.CACHE_INDEX_COUNT;
     private static final int FILE_STORE_ID = 32;
 
     /**

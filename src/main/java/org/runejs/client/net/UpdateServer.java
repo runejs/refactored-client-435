@@ -427,6 +427,29 @@ public class UpdateServer implements IUpdateServer {
         }
     }
 
+    /**
+     * Whether the update server has an archive, from its CRC table (after the response's five-byte header, the CRC
+     * of every archive's reference table, four bytes each): -1 until that table has arrived, 1 if it lists the archive,
+     * 0 if not. The table's length cannot be trusted to count archives (RuneJS's update server gives six bytes per
+     * archive there, zero-padded), so an archive is listed when its slot is inside the table and holds a CRC. A client
+     * asks for an archive past the 435 client's 13 only when the server lists it.
+     */
+    public int listsArchive(int archive) {
+        Buffer table = crcTableBuffer;
+        if (table == null) {
+            return -1;
+        }
+        int length = ((table.buffer[1] & 0xff) << 24) | ((table.buffer[2] & 0xff) << 16) | ((table.buffer[3] & 0xff) << 8)
+                | (table.buffer[4] & 0xff);
+        int at = 5 + archive * 4;
+        if (archive < 0 || at + 4 > 5 + length || at + 4 > table.buffer.length) {
+            return 0;
+        }
+        int crc = ((table.buffer[at] & 0xff) << 24) | ((table.buffer[at + 1] & 0xff) << 16) | ((table.buffer[at + 2] & 0xff) << 8)
+                | (table.buffer[at + 3] & 0xff);
+        return crc != 0 ? 1 : 0;
+    }
+
     public void requestArchiveChecksum(CacheArchive cacheArchive, int cacheIndexId) {
         if (crcTableBuffer == null) {
             enqueueFileRequest(null, 255, 255, (byte) 0, 0, true);

@@ -237,6 +237,10 @@ public final class HarnessCommands {
         music.put("jingleMsLeft", MusicSystem.songTimeout);
         music.put("volume", MusicSystem.musicVolume);
         music.put("playerStarted", MusicSystem.playerStarted());
+        music.put("playerState", MusicSystem.playerState());
+        // Whether the update server has the soundbank's archive: -1 not known yet, 0 no, 1 yes
+        music.put("soundbankArchive", Game.updateServerConnectionManager == null ? -1
+                : Game.updateServerConnectionManager.updateServer.listsArchive(MusicSoundbank.ARCHIVE));
         music.put("playing", MusicSystem.playing());
         File recording = MusicRecorder.recording();
         music.put("recording", recording == null ? null : recording.getAbsolutePath());

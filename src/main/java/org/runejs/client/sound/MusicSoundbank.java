@@ -1,14 +1,23 @@
 package org.runejs.client.sound;
 
 import java.io.ByteArrayInputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
 
 import javax.sound.midi.Instrument;
 import javax.sound.midi.MidiSystem;
 import javax.sound.midi.Patch;
 import javax.sound.midi.Soundbank;
 import javax.sound.midi.Synthesizer;
+
+import org.runejs.client.Game;
+import org.runejs.client.cache.CacheArchive;
 
 /**
  * The game's own instruments: a SoundFont (SF2) played by Java's software synthesizer, so the music sounds the same
@@ -42,29 +51,103 @@ public final class MusicSoundbank {
      */
     private static final int[][] STAND_INS = {{49, 48}, {84, 81}, {110, 40}};
 
-    /** Where the game's soundbank is read from, until the cache delivers it: a file path. */
+    /** A developer's soundbank file, which takes the place of the server's. */
     private static final String PROPERTY = "runejs.music.soundbank";
+    /** The cache archive the server sends the soundbank in: its groups, in id order, joined. */
+    public static final int ARCHIVE = 13;
 
     /** Where the soundbank in use came from, and the stand-ins it was given; null while none is in use. */
     private static volatile String source;
     private static volatile String readFrom;
     private static volatile List<String> standIns = new ArrayList<>();
+    private static CacheArchive archive;
+    private static final Map<Integer, byte[]> parts = new HashMap<>();
 
     private MusicSoundbank() {
     }
 
     /**
-     * The game's soundbank, if this client has one: read and repaired, or null (no soundbank configured, or one that
-     * could not be read, in which case the music plays as the 435 client's did).
+     * Where the game's soundbank comes from, once that is known: a file, the server's cache archive, or nowhere (a
+     * server without one), in which case the music plays as the 435 client's did.
      */
-    static Soundbank configured() {
+    public static final class Delivery {
+        static final Delivery NONE = new Delivery(null, null);
+
+        /** Says where it came from; null for none. */
+        final String source;
+        /** Reads it; called on the music thread, not the game's. */
+        final Callable<byte[]> bytes;
+
+        private Delivery(String source, Callable<byte[]> bytes) {
+            this.source = source;
+            this.bytes = bytes;
+        }
+    }
+
+    /**
+     * Called every client cycle until it answers: null while it is not known yet. A developer's file
+     * ({@code -Drunejs.music.soundbank}) answers at once; otherwise it waits for the update server's CRC table, and
+     * if the server has archive {@value #ARCHIVE}, for all of its groups (requested at low priority, cached on disk
+     * like any archive, so only the first start downloads them).
+     */
+    static Delivery poll() {
         String path = System.getProperty(PROPERTY);
-        if (path == null || path.isEmpty()) {
+        if (path != null && !path.isEmpty()) {
+            return new Delivery(path, () -> Files.readAllBytes(Paths.get(path)));
+        }
+        if (Game.updateServerConnectionManager == null || CacheArchive.musicCacheArchive == null) {
+            return null;
+        }
+        if (archive == null) {
+            int listed = Game.updateServerConnectionManager.updateServer.listsArchive(ARCHIVE);
+            if (listed < 0) {
+                return null;
+            }
+            if (listed == 0) {
+                return Delivery.NONE;
+            }
+            archive = Game.loadArchive(ARCHIVE, true, true, false);
+        }
+        if (archive.getIndexLoadedPercentage() < 100) {
+            return null;
+        }
+        // One group at a time, in id order, so the download never crowds out the map's: the archive drops a file
+        // once it has handed it over, so each is kept here until all have arrived
+        int[] groups = archive.groupIds.clone();
+        Arrays.sort(groups);
+        int length = 0;
+        for (int group : groups) {
+            byte[] part = parts.get(group);
+            if (part == null) {
+                part = archive.getFile(group, 0);
+                if (part == null) {
+                    return null;
+                }
+                parts.put(group, part);
+            }
+            length += part.length;
+        }
+        byte[] joined = new byte[length];
+        int at = 0;
+        for (int group : groups) {
+            byte[] part = parts.get(group);
+            System.arraycopy(part, 0, joined, at, part.length);
+            at += part.length;
+        }
+        parts.clear();
+        return new Delivery("cache archive " + ARCHIVE, () -> joined);
+    }
+
+    /**
+     * Reads a delivered soundbank, repaired; null for none, or for one that cannot be read.
+     */
+    static Soundbank read(Delivery delivery) {
+        if (delivery == null || delivery.bytes == null) {
             return null;
         }
         try {
-            Soundbank soundbank = read(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)));
-            readFrom = path;
+            Soundbank soundbank = read(delivery.bytes.call());
+            readFrom = delivery.source;
             return soundbank;
         } catch (Exception exception) {
             return null;

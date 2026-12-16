@@ -65,11 +65,12 @@ public class MidiPlayer implements Receiver {
 	}
 
 	/**
-	 * Creates a new {@link MidiPlayer}.
+	 * Creates a new {@link MidiPlayer} playing through the game's soundbank, or through the system's MIDI receiver
+	 * when it is null.
 	 */
-	public MidiPlayer() {
+	public MidiPlayer(Soundbank soundbank) {
 		try {
-			receiver = openReceiver();
+			receiver = openReceiver(soundbank);
 			sequencer = MidiSystem.getSequencer(false);
 			sequencer.getTransmitter().setReceiver(this);
 			sequencer.open();
@@ -84,8 +85,7 @@ public class MidiPlayer implements Receiver {
 	 * machine. Without it (or if it cannot be played), the system's default MIDI receiver, as the 435 client did. A
 	 * recording client (see {@link MusicRecorder}) gets its synthesizer from the recorder either way.
 	 */
-	private static Receiver openReceiver() throws Exception {
-		Soundbank soundbank = MusicSoundbank.configured();
+	private static Receiver openReceiver(Soundbank soundbank) throws Exception {
 		if (soundbank != null) {
 			Synthesizer synth = null;
 			try {

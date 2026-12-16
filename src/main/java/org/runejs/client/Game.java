@@ -163,7 +163,12 @@ public class Game {
     public static CacheIndex metaIndex;
     public static CacheFileChannel dataChannel;
     public static CacheFileChannel metaChannel;
-    public static CacheFileChannel[] indexChannels = new CacheFileChannel[13];
+    /**
+     * The cache's archives this client keeps on disk: the 435 client's 13, and 13 for the game's soundbank (see
+     * {@link org.runejs.client.sound.MusicSoundbank}), which a server may or may not have.
+     */
+    public static final int CACHE_INDEX_COUNT = 14;
+    public static CacheFileChannel[] indexChannels = new CacheFileChannel[CACHE_INDEX_COUNT];
     public static int currentPort;
     private static int drawCount = 0;
 
@@ -2087,7 +2092,7 @@ public class Game {
         try {
             if (signlink.cacheDataAccessFile != null) {
                 dataChannel = new CacheFileChannel(signlink.cacheDataAccessFile, 5200);
-                for (int i = 0; i < 13; i++)
+                for (int i = 0; i < indexChannels.length; i++)
                     indexChannels[i] = new CacheFileChannel(signlink.dataIndexAccessFiles[i], 6000);
                 metaChannel = new CacheFileChannel(signlink.metaIndexAccessFile, 6000);
                 metaIndex = new CacheIndex(255, metaChannel, dataChannel, 500000);
