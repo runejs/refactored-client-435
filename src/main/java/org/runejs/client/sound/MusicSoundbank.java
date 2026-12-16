@@ -21,7 +21,9 @@ import javax.sound.midi.Synthesizer;
  * <li>its drum kits are in bank 1 (OSRS patch 128 and up) where SF2 puts drum kits in bank 128, so channel 10 found
  * no kit and the drums were silent; they are moved to bank 128;</li>
  * <li>ten of its samples (converted OSRS synth sounds) say their sample rate is 0, which divides by zero in Gervill's
- * resampler and stops the music; OSRS plays those sounds at 22050 Hz, so that is what they are given.</li>
+ * resampler and stops the music; OSRS plays those sounds at 22050 Hz, so that is what they are given;</li>
+ * <li>its standard kit has no low tom (key 45) or high tom (key 50), and those hits were silent; they get copies of
+ * the nearest toms (see {@link SoundFontKits}).</li>
  * </ul>
  * General MIDI programs the soundbank lacks (49, 84 and 110 in this one) would fall back to program 0, a piano; they
  * are played by the nearest instrument it has instead (see {@link #standIn(int, boolean[])}).
@@ -145,7 +147,7 @@ public final class MusicSoundbank {
     }
 
     /**
-     * A copy of the SoundFont with the two repairs made. The file is walked chunk by chunk (RIFF 'sfbk', LIST 'pdta',
+     * A copy of the SoundFont with the repairs made. The file is walked chunk by chunk (RIFF 'sfbk', LIST 'pdta',
      * then 'phdr' and 'shdr'), so nothing in the sample data is ever mistaken for a header.
      */
     static byte[] repair(byte[] sf2) {
@@ -168,7 +170,7 @@ public final class MusicSoundbank {
                 }
             }
         }
-        return out;
+        return SoundFontKits.fill(out);
     }
 
     /**
