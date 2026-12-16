@@ -59,6 +59,7 @@ public final class MusicSoundbank {
     /** Where the soundbank in use came from, and the stand-ins it was given; null while none is in use. */
     private static volatile String source;
     private static volatile String readFrom;
+    private static volatile Soundbank inUse;
     private static volatile List<String> standIns = new ArrayList<>();
     private static CacheArchive archive;
     private static final Map<Integer, byte[]> parts = new HashMap<>();
@@ -176,6 +177,18 @@ public final class MusicSoundbank {
      * soundbank lacks played by a stand-in. Returns the programs that were given one, as "from=to".
      */
     public static List<String> install(Synthesizer synthesizer, Soundbank soundbank) {
+        List<String> standIns = apply(synthesizer, soundbank);
+        MusicSoundbank.standIns = standIns;
+        MusicSoundbank.inUse = soundbank;
+        source = readFrom;
+        return standIns;
+    }
+
+    /**
+     * What {@link #install} does to a synthesizer, without recording it as the client's: for a second synthesizer
+     * playing the same instruments (a test harness's).
+     */
+    public static List<String> apply(Synthesizer synthesizer, Soundbank soundbank) {
         Soundbank builtIn = synthesizer.getDefaultSoundbank();
         if (builtIn != null) {
             synthesizer.unloadAllInstruments(builtIn);
@@ -203,9 +216,12 @@ public final class MusicSoundbank {
                 standIns.add(program + "=" + standIn);
             }
         }
-        MusicSoundbank.standIns = standIns;
-        source = readFrom;
         return standIns;
+    }
+
+    /** The soundbank the music plays through, repaired; null while none is in use. */
+    public static Soundbank inUse() {
+        return inUse;
     }
 
     /**
