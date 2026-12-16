@@ -42,10 +42,16 @@ public class Configuration {
 
     /**
      * What this client can take that the 435 client could not, as bits sent with the release version (its high 16
-     * bits): {@link #FEATURE_DEFINITIONS}. A server sends a feature's packets only to a client that has its bit.
+     * bits): {@link #FEATURE_DEFINITIONS} and {@link #FEATURE_SEQUENCES}. A server sends a feature's packets only to
+     * a client that has its bit.
      */
     public static final int FEATURE_DEFINITIONS = 1;
-    public static final int FEATURES = FEATURE_DEFINITIONS;
+    /**
+     * Sequences (archive 2, group 12) in the newer format: opcode 1's frame count is a u16, and opcode 13 carries
+     * frame sounds. A server whose cache has them turns away clients without this bit.
+     */
+    public static final int FEATURE_SEQUENCES = 2;
+    public static final int FEATURES = FEATURE_DEFINITIONS | FEATURE_SEQUENCES;
 
     /** Whether this is a release build, made for one server by {@code ./gradlew releaseJar}. */
     public static boolean isRelease() {
