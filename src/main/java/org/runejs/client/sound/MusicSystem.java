@@ -10,6 +10,15 @@ public class MusicSystem {
 	public static int currentSongId = -1;
 	public static int musicVolume = Configuration.isSoundMuted() ? 0 : 255;
 	public static int songTimeout = 0;
+	/**
+	 * The jingle the server asked for last, or -1. It plays while {@link #songTimeout} runs down, and then the client
+	 * goes back to {@link #currentSongId}.
+	 */
+	public static int currentJingleId = -1;
+	/**
+	 * The last song or jingle handed to the player: its archive, group, size and CRC-32. Null until one is.
+	 */
+	public static volatile LoadedMusic lastLoaded = null;
 	
 
 	private static boolean aBoolean1790;
@@ -29,10 +38,13 @@ public class MusicSystem {
 	private static boolean fetchMusic = false;
 	private static boolean loop_;
 	/**
-	 * The MIDI player, once {@link #startPlayer()} has it working; null until then, and for the session if it never
+	 * The MIDI player, once {@link #startPlayer} has it working; null until then, and for the session if it never
 	 * comes up. Every call that plays music checks for it first, so music asked for before it arrives is not played.
 	 */
 	private static volatile MidiPlayer midi;
+	/** Whether the music player is to be started, and whether that has begun. */
+	private static volatile boolean wanted = false;
+	private static volatile boolean starting = false;
 	private static NodeCache musicCache;
 	private static CacheArchive musicFetcher;
 	private static int timer = 0;
@@ -42,10 +54,12 @@ public class MusicSystem {
 	private static int volume2 = -1;
 
 	public static synchronized void handleMusic() {
+		prepare();
 		if (musicIsntNull()) {
 			if (MusicSystem.fetchMusic) {
 				byte[] is = fetchMusic(MusicSystem.childId, MusicSystem.musicFetcher, MusicSystem.fileId, MusicSystem.anInt2110);
 				if (is != null) {
+					MusicSystem.lastLoaded = new LoadedMusic(MusicSystem.musicFetcher.cacheIndexId, MusicSystem.fileId, is, MusicSystem.aBoolean1790);
 					if (MusicSystem.anInt255 < 0) {
 						if (MusicSystem.anInt1806 < 0)
 							method56(MusicSystem.aBoolean1790, is, MusicSystem.volume3);
@@ -136,6 +150,7 @@ public class MusicSystem {
 		if (MusicSystem.musicVolume != 0 && songId != -1) {
 			MusicSystem.playMusicTrack(false, 1, songId, MusicSystem.musicVolume, 0, CacheArchive.jingleCacheArchive);
 			MusicSystem.songTimeout = songTimeout;
+			MusicSystem.currentJingleId = songId;
 		}
 	}
 
@@ -144,6 +159,8 @@ public class MusicSystem {
 			MusicSystem.songTimeout -= 20;
 			if (MusicSystem.songTimeout < 0)
 				MusicSystem.songTimeout = 0;
+			if (MusicSystem.songTimeout == 0)
+				MusicSystem.currentJingleId = -1;
 			if (MusicSystem.songTimeout == 0 && MusicSystem.musicVolume != 0 && MusicSystem.currentSongId != -1)
 				MusicSystem.playMusicTrack(false, 0, MusicSystem.currentSongId, MusicSystem.musicVolume, 0, CacheArchive.musicCacheArchive);
 		}
@@ -319,38 +336,105 @@ public class MusicSystem {
 		}
 	}
 
+	/**
+	 * Whether the music player is up (null until it is, and for good when it could not start).
+	 */
+	public static boolean playerStarted() {
+		return MusicSystem.midi != null;
+	}
+
+	/**
+	 * Where starting the player stands: "off" (not asked for), "waiting" (for the soundbank to be known), "starting",
+	 * or "started".
+	 */
+	public static String playerState() {
+		if (MusicSystem.midi != null)
+			return "started";
+		if (MusicSystem.starting)
+			return "starting";
+		return MusicSystem.wanted ? "waiting" : "off";
+	}
+
+	/**
+	 * Whether the player is playing a song or jingle now.
+	 */
+	public static boolean playing() {
+		MidiPlayer player = MusicSystem.midi;
+		return player != null && player.isPlaying();
+	}
+
 	private static boolean musicIsntNull() {
 		return MusicSystem.midi != null;
 
 	}
 
 	/**
-	 * Starts the MIDI player on a thread of its own and returns at once. Opening it loads Java Sound's native library
-	 * and asks the system's audio daemon for a device, which can take a long time or never return (macOS coreaudiod
-	 * hung); the game must not wait for it. The player is published when it is ready, and music plays from then on.
+	 * Asks for the MIDI player to be started, once the game's soundbank is known (see {@link #prepare()}). Opening it
+	 * loads Java Sound's native library and asks the system's audio daemon for a device, which can take a long time
+	 * or never return (macOS coreaudiod hung); the game never waits for it.
 	 */
 	private static boolean musicPlayerStarted() {
 		MusicSystem.timer = 20;
-		if (!AudioOutput.available()) {
+		if (!AudioOutput.available() && !MusicRecorder.enabled()) {
 			return false;
 		}
-		Thread starter = new Thread(MusicSystem::startPlayer, "music-start");
-		starter.setDaemon(true);
-		starter.start();
+		MusicSystem.wanted = true;
 		return true;
 	}
 
-	private static void startPlayer() {
+	/**
+	 * Called every client cycle: once the game's soundbank is known (a file, the server's cache archive, or none),
+	 * starts the MIDI player on a thread of its own, which reads the soundbank there.
+	 */
+	public static void prepare() {
+		if (!MusicSystem.wanted || MusicSystem.starting) {
+			return;
+		}
+		MusicSoundbank.Delivery delivery = MusicSoundbank.poll();
+		if (delivery == null) {
+			return;
+		}
+		MusicSystem.starting = true;
+		Thread starter = new Thread(() -> startPlayer(delivery), "music-start");
+		starter.setDaemon(true);
+		starter.start();
+	}
+
+	private static void startPlayer(MusicSoundbank.Delivery delivery) {
 		try {
-			MidiPlayer player = new MidiPlayer();
+			MidiPlayer player = new MidiPlayer(MusicSoundbank.read(delivery));
 			synchronized (MusicSystem.class) {
 				MusicSystem.midi = player;
+				// The song the server asked for while the player was not up yet
+				if (MusicSystem.currentSongId != -1 && MusicSystem.musicVolume != 0 && MusicSystem.songTimeout == 0)
+					method403(MusicSystem.musicVolume, true, 10, MusicSystem.currentSongId, CacheArchive.musicCacheArchive, 0, 0, false);
 			}
 		} catch (Throwable throwable) {
 			// No music this session, as when the player could not be created at all.
 		}
 	}
-	
+
+	/**
+	 * A song or jingle as the player received it from the cache.
+	 */
+	public static final class LoadedMusic {
+		public final int archive;
+		public final int group;
+		public final int bytes;
+		public final long crc;
+		public final boolean loop;
+
+		private LoadedMusic(int archive, int group, byte[] data, boolean loop) {
+			java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+			crc.update(data);
+			this.archive = archive;
+			this.group = group;
+			this.bytes = data.length;
+			this.crc = crc.getValue();
+			this.loop = loop;
+		}
+	}
+
 	private static class MusicData extends CachedNode {
 		private byte[] data;
 		private MusicData(byte[] data) {

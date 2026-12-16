@@ -43,7 +43,7 @@ public class GameShell extends Canvas implements GameErrorHandler, Runnable, Foc
         GameShell shell = new GameShell(game);
         game.setErrorHandler(shell);
         try {
-            shell.openClientApplet("client435", 13, 32 + Game.modewhat, InetAddress.getByName(Configuration.SERVER_ADDRESS), 435);
+            shell.openClientApplet("client435", Game.CACHE_INDEX_COUNT, 32 + Game.modewhat, InetAddress.getByName(Configuration.SERVER_ADDRESS), 435);
         } catch (Exception exception) {
             exception.printStackTrace();
         }
