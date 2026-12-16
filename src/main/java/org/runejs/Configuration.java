@@ -74,6 +74,7 @@ public class Configuration {
             new File(releaseFolder).mkdirs();
             CACHE_NAME = releaseFolder + File.separator + "cache";
             USE_STATIC_DETAILS = false;
+            DEBUG_CONTEXT = false;
             GPU_RENDERER = System.getProperty("os.name", "").toLowerCase().contains("mac");
         }
         final Map<String, Object> net = getOrDefaultMap(RELEASE, "net");
@@ -81,6 +82,9 @@ public class Configuration {
         GAME_PORT = getOrDefault(net, "game_port", GAME_PORT);
         SERVER_DISPLAY_NAME = getOrDefault(RELEASE, "serverDisplayName", SERVER_DISPLAY_NAME);
         RELEASE_VERSION = getOrDefault(RELEASE, "version", RELEASE_VERSION);
+        // A player's menus show no ids, whatever an older release's first run wrote into the config file (it wrote
+        // true); the console's debug command still shows them for the session.
+        DEBUG_CONTEXT = false;
         final Map<String, Object> rsa = getOrDefaultMap(RELEASE, "rsa");
         if (rsa.get("rsaModulus") != null) {
             RSA_MODULUS = new BigInteger(String.valueOf(rsa.get("rsaModulus")));
@@ -314,7 +318,8 @@ public class Configuration {
     public static boolean RENDER_FLAMES = true;
 
     /**
-     * When rightclicking objects show id and location
+     * When rightclicking objects show id and location. A development build only: a release never does unless the
+     * console's debug command is used.
      */
     public static boolean DEBUG_CONTEXT = true;
 

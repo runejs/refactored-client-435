@@ -87,7 +87,7 @@ public final class HeadlessShell implements GameErrorHandler {
         MovedStatics.signlink = Game.signlink = new Signlink(true, null, serverAddress, FILE_STORE_ID, "client435", CACHE_INDEX_COUNT);
 
         Game.renderer = new SoftwareRenderer();
-        Game.gameCanvas = new Canvas();
+        Game.gameCanvas = new OffscreenCanvas();
         Game.gameCanvas.setSize(width, height);
         MovedStatics.aProducingGraphicsBuffer_2213 = MovedStatics.createGraphicsBuffer(MovedStatics.width, MovedStatics.height, Game.gameCanvas);
         Game.isClientFocused = true;
@@ -193,5 +193,24 @@ public final class HeadlessShell implements GameErrorHandler {
     public void handleGameError(String errorMessage) {
         lastError = errorMessage;
         System.err.println("client error: " + errorMessage);
+    }
+
+    /**
+     * The window a client blits its frame to, kept off screen: its graphics draw into an image the canvas's size, so
+     * every blit succeeds as it would on screen (a plain canvas with no window has no graphics, and each blit threw:
+     * whatever came after the first in a run of blits, the frame's borders among them, was never drawn).
+     */
+    private static final class OffscreenCanvas extends Canvas {
+        private java.awt.image.BufferedImage window;
+
+        @Override
+        public java.awt.Graphics getGraphics() {
+            int width = Math.max(1, getWidth());
+            int height = Math.max(1, getHeight());
+            if (window == null || window.getWidth() != width || window.getHeight() != height) {
+                window = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            }
+            return window.getGraphics();
+        }
     }
 }
