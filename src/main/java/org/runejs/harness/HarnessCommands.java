@@ -131,6 +131,12 @@ public final class HarnessCommands {
             case "resize":
                 shell.resize(Json.intValue(request, "width", -1), Json.intValue(request, "height", -1));
                 return status();
+            case "blit_trace":
+                // A headless client draws only when asked: draw the frames to trace first.
+                for (int frame = Json.intValue(request, "frames", 0); frame > 0 && Perception.inGame(); frame--) {
+                    shell.draw();
+                }
+                return BlitTrace.report();
             case "screenshot":
                 return screenshot(Json.stringValue(request, "path"));
             case "animation":

@@ -166,6 +166,9 @@ public class MovedStatics {
     private static final int FIXED_FRAME_WIDTH = 765;
     private static final int FIXED_FRAME_HEIGHT = 503;
     private static ProducingGraphicsBuffer frameMenuBuffer;
+    private static int[] frameMenuBackdrop;
+    /** Whether the frame has been drawn whole since the whole-frame menu opened, so its backdrop is complete. */
+    private static boolean frameMenuBackdropComplete;
     public static ProducingGraphicsBuffer framePieceTop;
     public static TypeFace fontNormal;
     /**
@@ -2791,27 +2794,108 @@ public class MovedStatics {
             y = 0;
         menuOffsetX = x;
         Game.menuOffsetY = y;
+        // The frame is blitted again, borders and all, so each part of it puts its piece of the menu on screen and
+        // tells the menu what lies under it.
+        clearScreen = true;
+        frameMenuBackdropComplete = false;
     }
 
     /**
      * Draws a menu opened over the whole frame ({@link #MENU_AREA_FRAME}) on top of everything else, from a buffer of
-     * its own; the areas it covers are redrawn when it closes. Called last in a fixed-mode frame.
+     * its own; the areas it covers are redrawn when it closes. Called last in a fixed-mode frame. Every blit before it
+     * already carried its part of the menu ({@link #blitUnderFrameMenu}); this one covers the frame's borders, which
+     * are blitted only when the frame is redrawn, and keeps the hovered row lit there. Its menu is drawn over
+     * {@link #frameMenuBackdrop}, what those blits put on screen, so it gives the same pixels where they overlap: a
+     * menu over the game view would otherwise flicker between the view's blit and this one.
      */
     public static void drawFrameMenu() {
         if(!menuOpen || menuScreenArea != MENU_AREA_FRAME)
             return;
+        if(!frameMenuBackdropComplete) {
+            // The menu opened during this frame, after parts of it were already blitted: those (the borders among them)
+            // are not under the backdrop yet, and the next frame blits them all again with the menu. Until then the
+            // blits since it opened carry it.
+            frameMenuBackdropComplete = !clearScreen;
+            return;
+        }
         ProducingGraphicsBuffer buffer = frameMenuBuffer();
-        int[] pixels = Rasterizer.destinationPixels;
-        int pixelsWidth = Rasterizer.destinationWidth;
-        int pixelsHeight = Rasterizer.destinationHeight;
+        System.arraycopy(frameMenuBackdrop(), 0, buffer.pixels, 0, menuWidth * menuHeight);
+        RasterTarget target = RasterTarget.save();
         buffer.prepareRasterizer();
-        Rasterizer.drawFilledRectangle(0, 0, menuWidth, menuHeight, 0);
         drawMenu(menuOffsetX, Game.menuOffsetY);
-        Rasterizer.prepare(pixels, pixelsWidth, pixelsHeight);
+        target.restore();
         try {
-            buffer.drawGraphics(menuOffsetX, Game.menuOffsetY, Game.gameCanvas.getGraphics());
+            buffer.putOnScreen(menuOffsetX, Game.menuOffsetY, Game.gameCanvas.getGraphics());
         } catch(Exception exception) {
             Game.gameCanvas.repaint();
+        }
+    }
+
+    /**
+     * Blits {@code buffer} at {@code (x, y)} with the part of an open whole-frame menu that lies over it drawn in, and
+     * gives the buffer its own pixels back afterwards (a buffer that is not redrawn every frame, a border piece, keeps
+     * no trace of the menu). What was under the menu goes to {@link #frameMenuBackdrop}.
+     *
+     * @return false, having drawn nothing, when no such menu is open or it does not reach the buffer: then the caller
+     * blits the buffer as it is.
+     */
+    public static boolean blitUnderFrameMenu(ProducingGraphicsBuffer buffer, int x, int y, Graphics graphics) {
+        if(ScreenController.frameMode != ScreenMode.FIXED || !menuOpen || menuScreenArea != MENU_AREA_FRAME)
+            return false;
+        int left = Math.max(x, menuOffsetX);
+        int top = Math.max(y, Game.menuOffsetY);
+        int right = Math.min(x + buffer.width, menuOffsetX + menuWidth);
+        int bottom = Math.min(y + buffer.height, Game.menuOffsetY + menuHeight);
+        if(left >= right || top >= bottom)
+            return false;
+        int width = right - left;
+        int height = bottom - top;
+        int[] backdrop = frameMenuBackdrop();
+        int[] saved = new int[width * height];
+        for(int row = 0; row < height; row++) {
+            System.arraycopy(buffer.pixels, (top - y + row) * buffer.width + left - x, saved, row * width, width);
+            System.arraycopy(saved, row * width, backdrop, (top - Game.menuOffsetY + row) * menuWidth + left - menuOffsetX, width);
+        }
+        RasterTarget target = RasterTarget.save();
+        buffer.prepareRasterizer();
+        drawMenu(x, y);
+        target.restore();
+        try {
+            buffer.putOnScreen(x, y, graphics);
+        } finally {
+            for(int row = 0; row < height; row++) {
+                System.arraycopy(saved, row * width, buffer.pixels, (top - y + row) * buffer.width + left - x, width);
+            }
+        }
+        return true;
+    }
+
+    /**
+     * What is on screen under an open whole-frame menu, menu-sized, as the blits under it last put there.
+     */
+    private static int[] frameMenuBackdrop() {
+        if(frameMenuBackdrop == null || frameMenuBackdrop.length != menuWidth * menuHeight)
+            frameMenuBackdrop = new int[menuWidth * menuHeight];
+        return frameMenuBackdrop;
+    }
+
+    /** The rasterizer's target and bounds, put back after drawing somewhere else for a moment. */
+    private static final class RasterTarget {
+        private final int[] pixels = Rasterizer.destinationPixels;
+        private final int width = Rasterizer.destinationWidth;
+        private final int height = Rasterizer.destinationHeight;
+        private final int left = Rasterizer.viewportLeft;
+        private final int top = Rasterizer.viewportTop;
+        private final int right = Rasterizer.viewportRight;
+        private final int bottom = Rasterizer.viewportBottom;
+
+        static RasterTarget save() {
+            return new RasterTarget();
+        }
+
+        void restore() {
+            Rasterizer.prepare(pixels, width, height);
+            Rasterizer.setBounds(left, top, right, bottom);
         }
     }
 

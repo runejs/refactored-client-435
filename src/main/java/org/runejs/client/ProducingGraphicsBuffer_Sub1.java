@@ -20,7 +20,7 @@ public class ProducingGraphicsBuffer_Sub1 extends ProducingGraphicsBuffer implem
         }
     }
 
-    public void drawGraphics(int x, int y, Graphics graphics) {
+    protected void blit(int x, int y, Graphics graphics) {
         Rasterizer.prepare(pixels, width, height);
 
         drawPixels();
