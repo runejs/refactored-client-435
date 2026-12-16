@@ -152,6 +152,8 @@ public final class HarnessCommands {
                 return camera(Json.stringValue(request, "turn"), Json.intValue(request, "loops", DEFAULT_CAMERA_LOOPS));
             case "interface":
                 return Widgets.dump();
+            case "soundbank_probe":
+                return soundbankProbe(request.get("notes"));
             case "varp":
                 return varp(Json.intValue(request, "index", -1));
             case "tab":
@@ -260,6 +262,24 @@ public final class HarnessCommands {
             music.put("loaded", described);
         }
         return music;
+    }
+
+    /**
+     * Single notes played through the soundbank the music uses, measured (see {@link SoundbankProbe}).
+     */
+    private Map<String, Object> soundbankProbe(Object notes) throws IOException {
+        if (!(notes instanceof List)) {
+            return Json.error("soundbank_probe needs notes: [{channel, program, key}]");
+        }
+        try {
+            Map<String, Object> answer = Json.object();
+            answer.put("notes", SoundbankProbe.probe((List<?>) notes));
+            return answer;
+        } catch (IllegalStateException e) {
+            return Json.error(e.getMessage());
+        } catch (Exception e) {
+            throw new IOException("The soundbank probe failed", e);
+        }
     }
 
     /**
