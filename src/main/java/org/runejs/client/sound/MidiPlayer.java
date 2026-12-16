@@ -61,7 +61,7 @@ public class MidiPlayer implements Receiver {
 	 */
 	public MidiPlayer() {
 		try {
-			receiver = MidiSystem.getReceiver();
+			receiver = MusicRecorder.enabled() ? MusicRecorder.open() : MidiSystem.getReceiver();
 			sequencer = MidiSystem.getSequencer(false);
 			sequencer.getTransmitter().setReceiver(this);
 			sequencer.open();
@@ -89,6 +89,14 @@ public class MidiPlayer implements Receiver {
 				/* empty */
 			}
 		}
+	}
+
+	/**
+	 * Whether the sequencer is playing a song now.
+	 */
+	public boolean isPlaying() {
+		Sequencer playing = sequencer;
+		return playing != null && playing.isRunning();
 	}
 
 	public void resetVolume(int volume) {

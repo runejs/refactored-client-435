@@ -10,6 +10,15 @@ public class MusicSystem {
 	public static int currentSongId = -1;
 	public static int musicVolume = Configuration.isSoundMuted() ? 0 : 255;
 	public static int songTimeout = 0;
+	/**
+	 * The jingle the server asked for last, or -1. It plays while {@link #songTimeout} runs down, and then the client
+	 * goes back to {@link #currentSongId}.
+	 */
+	public static int currentJingleId = -1;
+	/**
+	 * The last song or jingle handed to the player: its archive, group, size and CRC-32. Null until one is.
+	 */
+	public static volatile LoadedMusic lastLoaded = null;
 	
 
 	private static boolean aBoolean1790;
@@ -46,6 +55,7 @@ public class MusicSystem {
 			if (MusicSystem.fetchMusic) {
 				byte[] is = fetchMusic(MusicSystem.childId, MusicSystem.musicFetcher, MusicSystem.fileId, MusicSystem.anInt2110);
 				if (is != null) {
+					MusicSystem.lastLoaded = new LoadedMusic(MusicSystem.musicFetcher.cacheIndexId, MusicSystem.fileId, is, MusicSystem.aBoolean1790);
 					if (MusicSystem.anInt255 < 0) {
 						if (MusicSystem.anInt1806 < 0)
 							method56(MusicSystem.aBoolean1790, is, MusicSystem.volume3);
@@ -136,6 +146,7 @@ public class MusicSystem {
 		if (MusicSystem.musicVolume != 0 && songId != -1) {
 			MusicSystem.playMusicTrack(false, 1, songId, MusicSystem.musicVolume, 0, CacheArchive.jingleCacheArchive);
 			MusicSystem.songTimeout = songTimeout;
+			MusicSystem.currentJingleId = songId;
 		}
 	}
 
@@ -144,6 +155,8 @@ public class MusicSystem {
 			MusicSystem.songTimeout -= 20;
 			if (MusicSystem.songTimeout < 0)
 				MusicSystem.songTimeout = 0;
+			if (MusicSystem.songTimeout == 0)
+				MusicSystem.currentJingleId = -1;
 			if (MusicSystem.songTimeout == 0 && MusicSystem.musicVolume != 0 && MusicSystem.currentSongId != -1)
 				MusicSystem.playMusicTrack(false, 0, MusicSystem.currentSongId, MusicSystem.musicVolume, 0, CacheArchive.musicCacheArchive);
 		}
@@ -319,6 +332,21 @@ public class MusicSystem {
 		}
 	}
 
+	/**
+	 * Whether the music player is up (null until it is, and for good when it could not start).
+	 */
+	public static boolean playerStarted() {
+		return MusicSystem.midi != null;
+	}
+
+	/**
+	 * Whether the player is playing a song or jingle now.
+	 */
+	public static boolean playing() {
+		MidiPlayer player = MusicSystem.midi;
+		return player != null && player.isPlaying();
+	}
+
 	private static boolean musicIsntNull() {
 		return MusicSystem.midi != null;
 
@@ -331,7 +359,7 @@ public class MusicSystem {
 	 */
 	private static boolean musicPlayerStarted() {
 		MusicSystem.timer = 20;
-		if (!AudioOutput.available()) {
+		if (!AudioOutput.available() && !MusicRecorder.enabled()) {
 			return false;
 		}
 		Thread starter = new Thread(MusicSystem::startPlayer, "music-start");
@@ -351,6 +379,27 @@ public class MusicSystem {
 		}
 	}
 	
+	/**
+	 * A song or jingle as the player received it from the cache.
+	 */
+	public static final class LoadedMusic {
+		public final int archive;
+		public final int group;
+		public final int bytes;
+		public final long crc;
+		public final boolean loop;
+
+		private LoadedMusic(int archive, int group, byte[] data, boolean loop) {
+			java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+			crc.update(data);
+			this.archive = archive;
+			this.group = group;
+			this.bytes = data.length;
+			this.crc = crc.getValue();
+			this.loop = loop;
+		}
+	}
+
 	private static class MusicData extends CachedNode {
 		private byte[] data;
 		private MusicData(byte[] data) {

@@ -12,6 +12,8 @@ import org.runejs.client.MovedStatics;
 import org.runejs.client.cache.def.VarPlayerDefinition;
 import org.runejs.client.cache.media.AnimationSequence;
 import org.runejs.client.media.renderable.actor.Player;
+import org.runejs.client.sound.MusicRecorder;
+import org.runejs.client.sound.MusicSystem;
 
 import java.awt.event.KeyEvent;
 import java.io.File;
@@ -210,6 +212,7 @@ public final class HarnessCommands {
         if (Perception.inGame()) {
             status.put("cutscene", CutsceneCameraView.describe());
         }
+        status.put("music", music());
         if (Game.playerCamera != null) {
             Map<String, Object> camera = Json.object();
             camera.put("yaw", Game.playerCamera.getYaw());
@@ -219,6 +222,36 @@ public final class HarnessCommands {
             status.put("camera", camera);
         }
         return status;
+    }
+
+    /**
+     * What the music system holds: the song the server asked for, the jingle playing over it, whether a player is up
+     * and playing, and the last song or jingle it loaded from the cache. With {@code runejs.music.record} the player
+     * is real and writes what it plays to {@code recording}.
+     */
+    private Map<String, Object> music() {
+        Map<String, Object> music = Json.object();
+        music.put("song", MusicSystem.currentSongId);
+        music.put("jingle", MusicSystem.currentJingleId);
+        music.put("jingleMsLeft", MusicSystem.songTimeout);
+        music.put("volume", MusicSystem.musicVolume);
+        music.put("playerStarted", MusicSystem.playerStarted());
+        music.put("playing", MusicSystem.playing());
+        File recording = MusicRecorder.recording();
+        music.put("recording", recording == null ? null : recording.getAbsolutePath());
+        MusicSystem.LoadedMusic loaded = MusicSystem.lastLoaded;
+        if (loaded == null) {
+            music.put("loaded", null);
+        } else {
+            Map<String, Object> described = Json.object();
+            described.put("archive", loaded.archive);
+            described.put("group", loaded.group);
+            described.put("bytes", loaded.bytes);
+            described.put("crc", loaded.crc);
+            described.put("loop", loaded.loop);
+            music.put("loaded", described);
+        }
+        return music;
     }
 
     /**
