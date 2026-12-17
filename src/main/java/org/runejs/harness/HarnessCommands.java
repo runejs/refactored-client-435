@@ -162,6 +162,8 @@ public final class HarnessCommands {
                 return WorldView.map(Json.intValue(request, "radius", WorldView.DEFAULT_RADIUS));
             case "walk_to":
                 return WorldView.walkTo(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
+            case "projectiles":
+                return projectiles();
             default:
                 return Json.error("Unknown op: " + op);
         }
@@ -442,6 +444,40 @@ public final class HarnessCommands {
             }
             Thread.sleep(1L);
         }
+    }
+
+    /**
+     * Every projectile the client holds, where it is now, in world tiles (fractional) and height units: what a test
+     * samples loop by loop to follow a projectile's flight and see where it lands. A projectile not yet launched
+     * (its delay to come) reports where it will start.
+     */
+    private Map<String, Object> projectiles() {
+        if (!Perception.inGame()) {
+            throw new IllegalStateException("Projectiles can only be read in the game");
+        }
+        java.util.List<Map<String, Object>> list = new java.util.ArrayList<>();
+        for (org.runejs.client.Projectile projectile = (org.runejs.client.Projectile) MovedStatics.projectileQueue.peekFirst();
+             projectile != null;
+             projectile = (org.runejs.client.Projectile) MovedStatics.projectileQueue.pollFirst()) {
+            Map<String, Object> entry = Json.object();
+            entry.put("ref", System.identityHashCode(projectile));
+            entry.put("graphic", projectile.graphicsId);
+            entry.put("lockOn", projectile.entityIndex);
+            entry.put("launched", projectile.delay <= MovedStatics.pulseCycle);
+            entry.put("cyclesLeft", projectile.endCycle - MovedStatics.pulseCycle);
+            boolean moving = projectile.moving;
+            double x = moving ? projectile.currentX : projectile.startX;
+            double y = moving ? projectile.currentY : projectile.startY;
+            entry.put("x", MovedStatics.baseX + x / 128.0);
+            entry.put("y", MovedStatics.baseY + y / 128.0);
+            entry.put("height", moving ? projectile.currentHeight : projectile.startHeight);
+            entry.put("startX", MovedStatics.baseX + projectile.startX / 128.0);
+            entry.put("startY", MovedStatics.baseY + projectile.startY / 128.0);
+            list.add(entry);
+        }
+        Map<String, Object> result = Json.object();
+        result.put("projectiles", list);
+        return result;
     }
 
     /**

@@ -66,7 +66,8 @@ public class Signlink implements Runnable {
         }
         if(loadCache) {
             String cachePath = cacheLocator.getCachePath(homeDirectory);
-            cacheDataAccessFile = new SizedAccessFile(new File(cachePath + "main_file_cache.dat2"), "rw", 52428800L);
+            // 256 MiB: room for content added to the 435 cache. Sector numbers are 3 bytes, so the format allows far more.
+            cacheDataAccessFile = new SizedAccessFile(new File(cachePath + "main_file_cache.dat2"), "rw", 268435456L);
             dataIndexAccessFiles = new SizedAccessFile[cacheIndexes];
             for(int currentIndex = 0; currentIndex < cacheIndexes; currentIndex++)
                 dataIndexAccessFiles[currentIndex] = new SizedAccessFile(new File(cachePath + "main_file_cache.idx" + currentIndex), "rw", 1048576L);

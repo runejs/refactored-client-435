@@ -22,6 +22,11 @@ public class AnimationSequence extends CachedNode {
     public int[] unknownArray1;
     public int replyMode = 2;
     public int[] frameIds;
+    /**
+     * The sound of each frame, as read from opcode 13: a 24-bit value per frame, kept but not yet played.
+     * Null when the sequence has none.
+     */
+    public int[] frameSounds;
     public int mainHandModel;
     public int forcedPriority;
     public int maxLoops;
@@ -175,7 +180,7 @@ public class AnimationSequence extends CachedNode {
 
     public void decodeAnimationSequence(int opcode, Buffer buffer) {
         if(opcode == 1) {
-            int frameCount = buffer.getUnsignedByte();
+            int frameCount = buffer.getUnsignedShortBE();
             frameLengths = new int[frameCount];
             for(int i = 0; frameCount > i; i++) {
                 frameLengths[i] = buffer.getUnsignedShortBE();
@@ -221,6 +226,12 @@ public class AnimationSequence extends CachedNode {
             }
             for(int i = 0; unknownArray1Count > i; i++) {
                 unknownArray1[i] = (buffer.getUnsignedShortBE() << 16) + unknownArray1[i];
+            }
+        } else if(opcode == 13) {
+            int frameSoundCount = buffer.getUnsignedByte();
+            frameSounds = new int[frameSoundCount];
+            for(int i = 0; i < frameSoundCount; i++) {
+                frameSounds[i] = buffer.getMediumBE();
             }
         }
     }
