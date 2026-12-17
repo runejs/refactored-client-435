@@ -191,6 +191,8 @@ public final class Widgets {
 
         collect("fullscreen", GameInterfaceArea.GAME_AREA, GameInterface.fullscreenInterfaceId, FULLSCREEN, widgets);
         collect("screen", GameInterfaceArea.GAME_AREA, GameInterface.gameScreenInterfaceId, gameArea(), widgets);
+        // The walkable overlay over the game view (a minigame's status, a kill count): drawn where the screen is
+        collect("walkable", GameInterfaceArea.GAME_AREA, GameInterface.walkableWidgetId, gameArea(), widgets);
         int tabInterface = GameInterface.tabAreaInterfaceId != -1 ? GameInterface.tabAreaInterfaceId : currentTabInterface();
         collect("tabArea", GameInterfaceArea.TAB_AREA, tabInterface, tabArea(), widgets);
         collect("dialogue", GameInterfaceArea.PERMANENT_CHAT_BOX_WIDGET, ChatBox.dialogueId, chat, widgets);
