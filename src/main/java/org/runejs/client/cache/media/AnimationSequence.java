@@ -11,6 +11,18 @@ public class AnimationSequence extends CachedNode {
     private static CacheArchive definitionArchive;
     private static NodeCache animationSequenceCache = new NodeCache(64);
     private static NodeCache skeletonCache = new NodeCache(100);
+    /**
+     * Archive 2's group of sequences in the 435 format: opcode 1's frame count is a u8, and there are no frame sounds.
+     * Every cache has it.
+     */
+    public static final int CONFIG_GROUP_SEQUENCES = 12;
+    /**
+     * Archive 2's group of every sequence in the newer format: opcode 1's frame count is a u16, and opcode 13 carries
+     * frame sounds. A server whose content needs that format (a mod's sequences) serves this group next to group 12,
+     * which stays 435's own; one without such content has no such group. Its presence in the archive's reference
+     * table is the server's declaration of the format: no file is ever sniffed.
+     */
+    public static final int CONFIG_GROUP_SEQUENCES_NEWER = 64;
     private static CacheArchive skinArchive;
     private static CacheArchive skeletonArchive;
 
@@ -24,7 +36,7 @@ public class AnimationSequence extends CachedNode {
     public int[] frameIds;
     /**
      * The sound of each frame, as read from opcode 13: a 24-bit value per frame, kept but not yet played.
-     * Null when the sequence has none.
+     * Null when the sequence has none, which every sequence read from group 12 is.
      */
     public int[] frameSounds;
     public int mainHandModel;
@@ -84,13 +96,23 @@ public class AnimationSequence extends CachedNode {
 
         if(animationSequence != null)
             return animationSequence;
-        byte[] data = definitionArchive.getFile(12, id);
+        boolean newerFormat = serverHasNewerFormat();
+        byte[] data = definitionArchive.getFile(newerFormat ? CONFIG_GROUP_SEQUENCES_NEWER : CONFIG_GROUP_SEQUENCES, id);
         animationSequence = new AnimationSequence();
         if(data != null)
-            animationSequence.decodeAllAnimationSequences(new Buffer(data));
+            animationSequence.decodeAllAnimationSequences(new Buffer(data), newerFormat);
         animationSequence.method591();
         animationSequenceCache.put((long) id, animationSequence);
         return animationSequence;
+    }
+
+    /**
+     * Whether the server serves sequences in the newer format: archive 2's reference table, as the server last sent
+     * it, lists {@link #CONFIG_GROUP_SEQUENCES_NEWER}. Asked at every lookup, so a client follows the server it is on.
+     */
+    public static boolean serverHasNewerFormat() {
+        int[][] groups = definitionArchive.fileIds;
+        return groups != null && CONFIG_GROUP_SEQUENCES_NEWER < groups.length && groups[CONFIG_GROUP_SEQUENCES_NEWER] != null;
     }
 
     public static void clearAnimationCache() {
@@ -168,19 +190,23 @@ public class AnimationSequence extends CachedNode {
         return newModel;
     }
 
-    public void decodeAllAnimationSequences(Buffer buffer) {
+    /**
+     * @param newerFormat whether the data is in the newer format (from {@link #CONFIG_GROUP_SEQUENCES_NEWER}) rather
+     *                    than the 435's (from {@link #CONFIG_GROUP_SEQUENCES})
+     */
+    public void decodeAllAnimationSequences(Buffer buffer, boolean newerFormat) {
         for(; ; ) {
             int i = buffer.getUnsignedByte();
             if(i == 0) {
                 break;
             }
-            decodeAnimationSequence(i, buffer);
+            decodeAnimationSequence(i, buffer, newerFormat);
         }
     }
 
-    public void decodeAnimationSequence(int opcode, Buffer buffer) {
+    public void decodeAnimationSequence(int opcode, Buffer buffer, boolean newerFormat) {
         if(opcode == 1) {
-            int frameCount = buffer.getUnsignedShortBE();
+            int frameCount = newerFormat ? buffer.getUnsignedShortBE() : buffer.getUnsignedByte();
             frameLengths = new int[frameCount];
             for(int i = 0; frameCount > i; i++) {
                 frameLengths[i] = buffer.getUnsignedShortBE();
@@ -227,7 +253,7 @@ public class AnimationSequence extends CachedNode {
             for(int i = 0; unknownArray1Count > i; i++) {
                 unknownArray1[i] = (buffer.getUnsignedShortBE() << 16) + unknownArray1[i];
             }
-        } else if(opcode == 13) {
+        } else if(opcode == 13 && newerFormat) {
             int frameSoundCount = buffer.getUnsignedByte();
             frameSounds = new int[frameSoundCount];
             for(int i = 0; i < frameSoundCount; i++) {
