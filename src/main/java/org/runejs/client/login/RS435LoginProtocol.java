@@ -400,6 +400,8 @@ public class RS435LoginProtocol implements LoginProtocol {
         stage = Stage.DESTROY;
         unsuccessfulAttemptCount = 0;
         portChangeAttemptCount = 0;
+        // Every attempt starts on the game server's own port, whichever port the last attempt failed on
+        Game.currentPort = Game.gameServerPort;
     }
 
     /**
