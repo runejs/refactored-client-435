@@ -5,12 +5,16 @@ import org.runejs.client.util.SignlinkNode;
 
 import java.io.EOFException;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.PushbackInputStream;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 
 public class GameSocket implements Runnable {
-    public InputStream socketInputStream;
+    /**
+     * The socket's input, able to take back one byte, so {@link #closedByServer()} can look for the end of the stream.
+     */
+    public PushbackInputStream socketInputStream;
     public OutputStream socketOutputStream;
     public Socket socket;
     public SignlinkNode signLinkNode;
@@ -42,7 +46,7 @@ public class GameSocket implements Runnable {
         this.socket = socket;
         this.socket.setSoTimeout(30000);
         this.socket.setTcpNoDelay(true);
-        socketInputStream = this.socket.getInputStream();
+        socketInputStream = new PushbackInputStream(this.socket.getInputStream(), 1);
         socketOutputStream = this.socket.getOutputStream();
     }
 
@@ -204,6 +208,31 @@ public class GameSocket implements Runnable {
         if (socketDisconnected)
             return 0;
         return socketInputStream.available();
+    }
+
+    /**
+     * Whether the server has closed its end of the connection with nothing left unread. A socket closed by its peer
+     * reports nothing available for ever, so code that waits for bytes to arrive would wait for ever: this tells it
+     * to stop. Waits at most a millisecond for a byte, and puts back any byte it reads.
+     */
+    public boolean closedByServer() throws IOException {
+        if (socketDisconnected || socketInputStream.available() > 0) {
+            return false;
+        }
+        int timeout = socket.getSoTimeout();
+        socket.setSoTimeout(1);
+        try {
+            int value = socketInputStream.read();
+            if (value < 0) {
+                return true;
+            }
+            socketInputStream.unread(value);
+            return false;
+        } catch (SocketTimeoutException nothingYet) {
+            return false;
+        } finally {
+            socket.setSoTimeout(timeout);
+        }
     }
 
     public int read() throws IOException {

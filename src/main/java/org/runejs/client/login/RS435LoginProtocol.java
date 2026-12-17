@@ -133,6 +133,14 @@ public class RS435LoginProtocol implements LoginProtocol {
                 sendLoginRequest();
             }
 
+            if (stage == Stage.SERVER_KEYS || stage == Stage.LOGIN_RESPONSE || stage == Stage.PROFILE_BEING_TRANSFERRED
+                    || stage == Stage.LOGIN_ACCEPTED || stage == Stage.LOGIN_ACCEPTED_BODY) {
+                if (MovedStatics.gameServerSocket.closedByServer()) {
+                    failServerClosed();
+                    return;
+                }
+            }
+
             if (stage == Stage.LOGIN_RESPONSE && MovedStatics.gameServerSocket.inputStreamAvailable() > 0) {
                 int responseCode = MovedStatics.gameServerSocket.read();
 
@@ -260,6 +268,19 @@ public class RS435LoginProtocol implements LoginProtocol {
                 LoginScreen.displayMessageForResponseCode(-2);
             }
         }
+    }
+
+    /**
+     * Ends a login the server turned away by closing the socket, as it does with a login block it cannot decrypt.
+     * A closed socket reports nothing available for ever, so without this the client would wait out its attempt
+     * counter (2000 loops, some 40 seconds) on a dead socket, showing nothing and taking no input, and then try
+     * another port. The server has answered, so no other port is tried: the player is told the connection failed
+     * and is back on the login screen at once.
+     */
+    private void failServerClosed() {
+        MovedStatics.gameServerSocket.kill();
+        MovedStatics.gameServerSocket = null;
+        LoginScreen.displayMessageForResponseCode(-2);
     }
 
     /**
