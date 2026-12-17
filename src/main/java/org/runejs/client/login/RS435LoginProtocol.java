@@ -115,7 +115,7 @@ public class RS435LoginProtocol implements LoginProtocol {
                 sendLoginHandshake();
             }
 
-            if (stage == Stage.HANDSHAKE_RESPONSE) {
+            if (stage == Stage.HANDSHAKE_RESPONSE && MovedStatics.gameServerSocket.inputStreamAvailable() > 0) {
                 int responseCode = MovedStatics.gameServerSocket.read();
                 if (responseCode != 0) {
                     LoginScreen.displayMessageForResponseCode(responseCode);
@@ -133,7 +133,7 @@ public class RS435LoginProtocol implements LoginProtocol {
                 sendLoginRequest();
             }
 
-            if (stage == Stage.SERVER_KEYS || stage == Stage.LOGIN_RESPONSE || stage == Stage.PROFILE_BEING_TRANSFERRED
+            if (stage == Stage.HANDSHAKE_RESPONSE || stage == Stage.SERVER_KEYS || stage == Stage.LOGIN_RESPONSE || stage == Stage.PROFILE_BEING_TRANSFERRED
                     || stage == Stage.LOGIN_ACCEPTED || stage == Stage.LOGIN_ACCEPTED_BODY) {
                 if (MovedStatics.gameServerSocket.closedByServer()) {
                     failServerClosed();
