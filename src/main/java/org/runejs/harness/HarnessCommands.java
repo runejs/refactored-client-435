@@ -11,6 +11,7 @@ import org.runejs.client.GameSocket;
 import org.runejs.client.MovedStatics;
 import org.runejs.client.cache.def.VarPlayerDefinition;
 import org.runejs.client.cache.media.AnimationSequence;
+import org.runejs.client.language.Native;
 import org.runejs.client.media.renderable.actor.Player;
 import org.runejs.client.sound.MusicRecorder;
 import org.runejs.client.sound.MusicSoundbank;
@@ -19,6 +20,7 @@ import org.runejs.client.sound.MusicSystem;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -214,6 +216,11 @@ public final class HarnessCommands {
         screen.put("width", ScreenController.drawWidth);
         screen.put("height", ScreenController.drawHeight);
         status.put("screen", screen);
+        if (!Perception.inGame()) {
+            // The login screen's message, as its three lines: what a player is told when a login fails
+            status.put("loginMessage", Arrays.asList(String.valueOf(Native.loginScreenMessageLineOne),
+                    String.valueOf(Native.loginScreenMessageLineTwo), String.valueOf(Native.loginScreenMessageLineThree)));
+        }
         if (Perception.inGame()) {
             status.put("cutscene", CutsceneCameraView.describe());
         }
