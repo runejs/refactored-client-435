@@ -2074,8 +2074,10 @@ public class Game {
 
 
     public void startup() {
-        // Define ports
-        someOtherPort = modewhere == 0 ? 443 : 50000 + Player.worldId;
+        // Define ports. The 435 client fell back to port 443 when the game port failed, for players behind firewalls;
+        // a RuneJS server listens on its game port alone, and whatever else answers on 443 (a local web server, say)
+        // would take every later login and cache connection. So the fallback is the game port itself.
+        someOtherPort = modewhere == 0 ? Configuration.GAME_PORT : 50000 + Player.worldId;
         gameServerPort = modewhere == 0 ? Configuration.GAME_PORT : Player.worldId + 40000;
         currentPort = gameServerPort;
 
