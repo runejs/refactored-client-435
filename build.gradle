@@ -39,9 +39,13 @@ jar {
  *
  *   ./gradlew releaseJar -PserverAddress=game.example.org [-PreleaseName=camelot] [-PserverName="RuneJS Camelot"] [-PgamePort=43594]
  *       [-PrsaModulus=<the server's rsaMod, when it has its own key>] [-PreleaseVersion=1]
+ *       -PreleaseDate=YYMMDD -PreleasePatch=NN (or -PreleaseId=YYMMDDNN) [-PdownloadUrl=https://...]
  *
- * Any of these can be set in gradle.properties instead. Bump releaseVersion, and the server's
- * minimumClientVersion with it, when a change needs players to update: older releases are then told to.
+ * Any of these can be set in gradle.properties instead. The release id (the build date and that day's patch
+ * number, 26121801 for 2026-12-18 patch 1) goes in the login block, so a server whose minimum release id is newer
+ * answers that login with 6 and the client tells the player where to get the new one: downloadUrl. Bump
+ * releaseVersion, and the server's minimumClientVersion with it, for servers that still check the version reported
+ * after login.
  *
  * gives build/release/runejs-<releaseName>.jar (or -PreleaseFile=<name>.jar). It plays only on that server, keeps its config and cache in
  * ~/.runejs-<releaseName>, downloads the cache from the server on its first run, and needs Java 8 or later.
@@ -55,7 +59,12 @@ tasks.register('releaseConfig') {
     def port = (project.findProperty('gamePort') ?: '43594').toString()
     def modulus = (project.findProperty('rsaModulus') ?: '').toString()
     def releaseVersion = (project.findProperty('releaseVersion') ?: '1').toString()
-    inputs.property('release', "${releaseName}|${address}|${display}|${port}|${modulus}|${releaseVersion}")
+    def releaseDate = project.findProperty('releaseDate')?.toString()
+    def releasePatch = project.findProperty('releasePatch')?.toString()
+    def releaseId = project.findProperty('releaseId')?.toString() ?:
+            (releaseDate && releasePatch ? releaseDate + releasePatch.padLeft(2, '0') : null)
+    def downloadUrl = (project.findProperty('downloadUrl') ?: '').toString()
+    inputs.property('release', "${releaseName}|${address}|${display}|${port}|${modulus}|${releaseVersion}|${releaseId}|${downloadUrl}")
     outputs.dir releaseResources
     doLast {
         if (!address) {
@@ -64,10 +73,17 @@ tasks.register('releaseConfig') {
         if (!(releaseName ==~ /[a-z0-9_-]+/) || !(port ==~ /\d+/) || !(modulus ==~ /\d*/) || !(releaseVersion ==~ /\d+/)) {
             throw new GradleException('releaseName is lower-case letters, digits, - and _; gamePort, rsaModulus and releaseVersion are numbers')
         }
+        if (!releaseId) {
+            throw new GradleException('Give the release its id: -PreleaseDate=YYMMDD -PreleasePatch=NN, or -PreleaseId=YYMMDDNN')
+        }
+        if (!(releaseId ==~ /\d{8}/)) {
+            throw new GradleException("The release id is YYMMDDNN, eight digits: the build date and that day's patch number, not ${releaseId}")
+        }
         def file = releaseResources.get().file('release.yaml').asFile
         file.parentFile.mkdirs()
         def quoted = { String value -> '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"' }
-        file.text = "name: ${releaseName}\nversion: ${releaseVersion}\nserverDisplayName: ${quoted(display)}\nnet:\n  address: ${quoted(address.toString())}\n  game_port: ${port}\n" +
+        file.text = "name: ${releaseName}\nversion: ${releaseVersion}\nreleaseId: ${releaseId as long}\nserverDisplayName: ${quoted(display)}\nnet:\n  address: ${quoted(address.toString())}\n  game_port: ${port}\n" +
+                (downloadUrl ? "downloadUrl: ${quoted(downloadUrl)}\n" : '') +
                 (modulus ? "rsa:\n  rsaModulus: \"${modulus}\"\n" : '')
     }
 }

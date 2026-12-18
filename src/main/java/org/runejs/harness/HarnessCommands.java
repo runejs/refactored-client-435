@@ -1,5 +1,6 @@
 package org.runejs.harness;
 
+import org.runejs.Configuration;
 import org.runejs.client.Game;
 import org.runejs.client.message.InboundMessage;
 import org.runejs.client.message.handler.MessageHandler;
@@ -92,6 +93,8 @@ public final class HarnessCommands {
         }
 
         switch (op) {
+            case "release":
+                return release(Json.intValue(request, "id", 0), Json.stringValue(request, "downloadUrl"));
             case "status":
                 return status();
             case "loop":
@@ -192,6 +195,20 @@ public final class HarnessCommands {
         Map<String, Object> result = Json.object();
         result.put("code", code);
         result.put("down", down);
+        return result;
+    }
+
+    /**
+     * Makes this client present itself as a release built with this id and download link would: what its login
+     * block carries, and what it tells the player when a server turns it away as too old. A harness client is a
+     * development build, which has neither.
+     */
+    private Map<String, Object> release(int id, String downloadUrl) {
+        Configuration.RELEASE_ID = id;
+        Configuration.DOWNLOAD_URL = downloadUrl == null || downloadUrl.isEmpty() ? null : downloadUrl;
+        Map<String, Object> result = Json.object();
+        result.put("releaseId", Configuration.RELEASE_ID);
+        result.put("downloadUrl", Configuration.DOWNLOAD_URL);
         return result;
     }
 
