@@ -4,6 +4,7 @@ import org.runejs.client.input.MouseHandler;
 import org.runejs.client.media.Rasterizer3D;
 import org.runejs.client.media.renderable.Model;
 import org.runejs.client.media.renderable.Renderable;
+import org.runejs.client.media.renderable.actor.Actor;
 import org.runejs.client.scene.GroundItemTile;
 import org.runejs.client.scene.InteractiveObject;
 import org.runejs.client.scene.Point3d;
@@ -166,7 +167,8 @@ final class GpuSceneTraversal {
                 continue;
             }
             entity.cycle = scene.cycle;
-            element(entity.renderable, entity.rotation, entity.worldX, entity.worldZ, entity.worldY, entity.hash, entity.gpu);
+            float pull = entity.renderable instanceof Actor ? footprintPull(entity) : 0f;
+            element(entity.renderable, entity.rotation, entity.worldX, entity.worldZ, entity.worldY, entity.hash, entity.gpu, 0, null, pull);
         }
     }
 
@@ -178,15 +180,63 @@ final class GpuSceneTraversal {
      * @param north  world north coordinate of the model origin
      */
     private void element(Renderable renderable, int modelRotation, int x, int height, int north, int hash, StaticRange range) {
-        element(renderable, modelRotation, x, height, north, hash, range, 0, null);
+        element(renderable, modelRotation, x, height, north, hash, range, 0, null, 0f);
+    }
+
+    private void element(Renderable renderable, int modelRotation, int x, int height, int north, int hash, StaticRange range, int decal,
+                         SceneTile decorationTile) {
+        element(renderable, modelRotation, x, height, north, hash, range, decal, decorationTile, 0f);
+    }
+
+    /**
+     * Margin on the pull an actor needs to clear the ground under it, for a slope that is not one plane.
+     */
+    private static final float FOOTPRINT_MARGIN = 1.5f;
+    /**
+     * The steepest the view ray is taken to be when sizing an actor's pull: near the horizon the pull would grow
+     * without bound for a rise that low cameras barely see.
+     */
+    private static final float MIN_RAY_SINE = 0.2f;
+
+    /**
+     * How far an actor is drawn toward the camera so the ground of the tiles it stands on never covers it. The
+     * software renderer paints an actor after that ground, so its feet show however the ground rises under it; here
+     * the ground would win the depth test wherever it rises above the height the actor stands at (sampled at its
+     * middle), burying a big actor's legs on a slope: a red dragon north of Lumbridge castle. The pull is the most
+     * the footprint's corners rise above that height, taken along the view ray to the actor, with a margin.
+     */
+    private float footprintPull(InteractiveObject entity) {
+        int[][] heights = scene.landscape.tile_height[entity.z];
+        int left = Math.min(entity.tileLeft, entity.tileRight);
+        int right = Math.max(entity.tileLeft, entity.tileRight) + 1;
+        int bottom = Math.min(entity.tileTop, entity.tileBottom);
+        int top = Math.max(entity.tileTop, entity.tileBottom) + 1;
+        int highest = Integer.MAX_VALUE;
+        for (int tileX = Math.max(0, left); tileX <= Math.min(heights.length - 1, right); tileX++) {
+            for (int tileY = Math.max(0, bottom); tileY <= Math.min(heights[tileX].length - 1, top); tileY++) {
+                highest = Math.min(highest, heights[tileX][tileY]);
+            }
+        }
+        // Heights grow downwards: the ground rises above the actor's own height by how much less its height is
+        int rise = entity.worldZ - highest;
+        if (rise <= 0) {
+            return 0f;
+        }
+        float east = position.x - entity.worldX;
+        float up = entity.worldZ - position.z;
+        float north = position.y - entity.worldY;
+        float distance = (float) Math.sqrt(east * east + up * up + north * north);
+        float sine = distance == 0f ? 1f : Math.max(MIN_RAY_SINE, up / distance);
+        return rise * FOOTPRINT_MARGIN / sine;
     }
 
     /**
      * @param decal the decal level of the model's lowest priority faces
      * @param decorationTile for a wall decoration, its tile, so that it can be drawn in front of its wall; otherwise null
+     * @param pull           world units to draw the model toward the camera, along each vertex's view ray
      */
     private void element(Renderable renderable, int modelRotation, int x, int height, int north, int hash, StaticRange range, int decal,
-                         SceneTile decorationTile) {
+                         SceneTile decorationTile, float pull) {
         if (renderable == null) {
             return;
         }
@@ -210,7 +260,8 @@ final class GpuSceneTraversal {
         if (range == null) {
             int outset = decorationTile == null ? 0 : WallDecorations.outset(scene, decorationTile, model, modelRotation, x, north);
             emitter.emit(model, modelRotation, x + WallDecorations.outsetX(modelRotation, outset), height,
-                    north + WallDecorations.outsetY(modelRotation, outset), decal, opaque, alpha);
+                    north + WallDecorations.outsetY(modelRotation, outset), decal, renderable instanceof Actor, pull, position,
+                    opaque, alpha);
         }
     }
 
