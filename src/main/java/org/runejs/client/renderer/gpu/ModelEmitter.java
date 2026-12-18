@@ -2,6 +2,7 @@ package org.runejs.client.renderer.gpu;
 
 import org.runejs.client.media.Rasterizer3D;
 import org.runejs.client.media.renderable.Model;
+import org.runejs.client.scene.Point3d;
 
 import java.util.Arrays;
 
@@ -54,15 +55,18 @@ final class ModelEmitter {
      * @param north    world north coordinate of the model origin
      */
     void emit(Model model, int rotation, int x, int height, int north, VertexStream opaque, VertexStream alpha) {
-        emit(model, rotation, x, height, north, 0, false, opaque, alpha);
+        emit(model, rotation, x, height, north, 0, false, 0f, null, opaque, alpha);
     }
 
     /**
      * @param decal the decal level of the model's lowest priority faces
-     * @param actor whether the model is an actor's, whose faces at or under its feet are marked {@link #GROUND_FACE}
+     * @param actor  whether the model is an actor's, whose faces at or under its feet are marked {@link #GROUND_FACE}
+     * @param pull   world units to move every vertex toward the camera along its own view ray, which changes only its
+     *               depth: 0 for none
+     * @param camera the camera's position (east x, north y, height z), when there is a pull
      */
-    void emit(Model model, int rotation, int x, int height, int north, int decal, boolean actor, VertexStream opaque,
-              VertexStream alpha) {
+    void emit(Model model, int rotation, int x, int height, int north, int decal, boolean actor, float pull, Point3d camera,
+              VertexStream opaque, VertexStream alpha) {
         int vertexCount = model.vertexCount;
         if (worldX.length < vertexCount) {
             worldX = new int[vertexCount];
@@ -87,6 +91,17 @@ final class ModelEmitter {
             worldX[v] = vx + x;
             worldY[v] = vy + height;
             worldZ[v] = vz + north;
+            if (pull > 0f) {
+                float toEast = camera.x - worldX[v];
+                float toUp = camera.z - worldY[v];
+                float toNorth = camera.y - worldZ[v];
+                float length = (float) Math.sqrt(toEast * toEast + toUp * toUp + toNorth * toNorth);
+                if (length > pull) {
+                    worldX[v] += Math.round(toEast / length * pull);
+                    worldY[v] += Math.round(toUp / length * pull);
+                    worldZ[v] += Math.round(toNorth / length * pull);
+                }
+            }
         }
 
         int[] types = model.triangleDrawType;
