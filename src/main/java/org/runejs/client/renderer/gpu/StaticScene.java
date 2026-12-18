@@ -170,7 +170,7 @@ final class StaticScene {
             return null;
         }
         StaticRange range = begin();
-        emitter.emit((Model) renderable, rotation, x, height, north, decal, opaque, alpha);
+        emitter.emit((Model) renderable, rotation, x, height, north, decal, false, opaque, alpha);
         return end(range);
     }
 

@@ -14,6 +14,12 @@ final class Shaders {
      * face standing off its surface.
      */
     private static final String DECAL_STEP = "1.9073486e-6";
+    /**
+     * How far, in world units, a face marked {@link ModelEmitter#GROUND_FACE} is drawn toward the camera beyond its
+     * level's pull: an actor's face lying at or under its feet, such as a demon's shadow sunk 4 units into the
+     * ground, which painter's order paints over its tile's ground whatever the slope.
+     */
+    static final String GROUND_PULL = "32.0";
 
     static final String VERTEX = ""
             + "#version 330 core\n"
@@ -29,10 +35,12 @@ final class Shaders {
             + "flat out int vTexture;\n"
             + "out float vDepth;\n"
             + "void main() {\n"
-            + "    vec3 position = aPosition + normalize(uCamera - aPosition) * uPull;\n"
+            + "    bool ground = (aTexture.y & " + ModelEmitter.GROUND_FACE + ") != 0;\n"
+            + "    float pull = uPull + (ground ? " + GROUND_PULL + " : 0.0);\n"
+            + "    vec3 position = aPosition + normalize(uCamera - aPosition) * pull;\n"
             + "    vec4 clip = uViewProjection * vec4(position, 1.0);\n"
             + "    gl_Position = clip;\n"
-            + "    gl_Position.z -= float(aTexture.y) * " + DECAL_STEP + " * clip.w;\n"
+            + "    gl_Position.z -= float(aTexture.y & " + (ModelEmitter.GROUND_FACE - 1) + ") * " + DECAL_STEP + " * clip.w;\n"
             + "    vColour = aColour;\n"
             + "    vUv = aUv;\n"
             + "    vTexture = aTexture.x;\n"

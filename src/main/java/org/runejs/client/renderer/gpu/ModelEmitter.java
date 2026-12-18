@@ -17,6 +17,13 @@ import java.util.Arrays;
  */
 final class ModelEmitter {
     private static final int PRIORITIES = 256;
+    /**
+     * Set in a vertex's decal for a face of an actor that lies at or under the actor's feet (every vertex at or below
+     * the model's origin): a shadow under a demon, sunk a little into the ground. The software renderer paints an
+     * actor after its tile's ground, so such a face always shows; the shader pulls it toward the camera by
+     * {@link Shaders#GROUND_PULL} so that it does here too. Decal levels stay below it.
+     */
+    static final int GROUND_FACE = 0x4000;
 
     private final boolean[] referencedTextures;
     private final int[] priorityCounts = new int[PRIORITIES];
@@ -47,13 +54,15 @@ final class ModelEmitter {
      * @param north    world north coordinate of the model origin
      */
     void emit(Model model, int rotation, int x, int height, int north, VertexStream opaque, VertexStream alpha) {
-        emit(model, rotation, x, height, north, 0, opaque, alpha);
+        emit(model, rotation, x, height, north, 0, false, opaque, alpha);
     }
 
     /**
      * @param decal the decal level of the model's lowest priority faces
+     * @param actor whether the model is an actor's, whose faces at or under its feet are marked {@link #GROUND_FACE}
      */
-    void emit(Model model, int rotation, int x, int height, int north, int decal, VertexStream opaque, VertexStream alpha) {
+    void emit(Model model, int rotation, int x, int height, int north, int decal, boolean actor, VertexStream opaque,
+              VertexStream alpha) {
         int vertexCount = model.vertexCount;
         if (worldX.length < vertexCount) {
             worldX = new int[vertexCount];
@@ -96,6 +105,9 @@ final class ModelEmitter {
             int a = model.trianglePointsX[face];
             int b = model.trianglePointsY[face];
             int c = model.trianglePointsZ[face];
+            if (actor && model.verticesY[a] >= 0 && model.verticesY[b] >= 0 && model.verticesY[c] >= 0) {
+                faceDecal |= GROUND_FACE;
+            }
             int alphaValue = alphas == null ? 0 : alphas[face];
             if ((type & 0x2) != 0) {
                 // Rasterizer3D.drawTexturedTriangle has no blending path: a textured face is always opaque.

@@ -4,6 +4,7 @@ import org.runejs.client.input.MouseHandler;
 import org.runejs.client.media.Rasterizer3D;
 import org.runejs.client.media.renderable.Model;
 import org.runejs.client.media.renderable.Renderable;
+import org.runejs.client.media.renderable.actor.Actor;
 import org.runejs.client.scene.GroundItemTile;
 import org.runejs.client.scene.InteractiveObject;
 import org.runejs.client.scene.Point3d;
@@ -210,7 +211,7 @@ final class GpuSceneTraversal {
         if (range == null) {
             int outset = decorationTile == null ? 0 : WallDecorations.outset(scene, decorationTile, model, modelRotation, x, north);
             emitter.emit(model, modelRotation, x + WallDecorations.outsetX(modelRotation, outset), height,
-                    north + WallDecorations.outsetY(modelRotation, outset), decal, opaque, alpha);
+                    north + WallDecorations.outsetY(modelRotation, outset), decal, renderable instanceof Actor, opaque, alpha);
         }
     }
 
