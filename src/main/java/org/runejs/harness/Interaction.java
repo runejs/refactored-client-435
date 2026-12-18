@@ -181,6 +181,16 @@ public final class Interaction {
     }
 
     /**
+     * The menu the client offers with the mouse at a screen position, whatever is there: for finding where something
+     * can be clicked when pointing at it by its place fails.
+     */
+    public Map<String, Object> menuAt(int screenX, int screenY) {
+        hover(screenX, screenY);
+        List<MenuRow> menu = currentMenu();
+        return new Hover(screenX, screenY, menu, new ArrayList<MenuRow>()).toJson();
+    }
+
+    /**
      * Finds a screen position at which the client offers a menu for {@code ref}. Several heights on the entity are
      * tried, since where a model is hit depends on its shape; the first that yields the entity's own rows wins.
      */

@@ -111,6 +111,8 @@ public final class HarnessCommands {
                 return Perception.look(Json.intValue(request, "radius", DEFAULT_RADIUS));
             case "menu":
                 return interaction.hoverOver(EntityRef.parse(Json.stringValue(request, "entity"))).toJson();
+            case "menu_at":
+                return interaction.menuAt(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
             case "press":
                 interaction.press(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
                 return Interaction.camera();
