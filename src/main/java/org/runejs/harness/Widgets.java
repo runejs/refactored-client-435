@@ -305,6 +305,80 @@ public final class Widgets {
     }
 
     /**
+     * Scrolls as the client's own scroll bar does, by setting a scrollable layer's scroll position. Given a position,
+     * {@code widgetId} must be a scrollable layer, and it is scrolled there (clamped to its range). Without one,
+     * every scrollable layer around the widget is scrolled, innermost first, just far enough that the widget is
+     * wholly in view: a spell below the fold of the spellbook, a line far down a long interface.
+     *
+     * @return each layer scrolled with its new position, and the widget as {@code interface} reports it afterwards
+     */
+    public static Map<String, Object> scroll(int widgetId, Integer position) {
+        Widget target = find(widgetId);
+        if (target == null) {
+            throw new IllegalStateException("widget:" + widgetId + " is not part of any open interface");
+        }
+        List<Object> scrolled = Json.array();
+        if (position != null) {
+            if (!scrollable(target.component)) {
+                throw new IllegalStateException("widget:" + widgetId + " does not scroll");
+            }
+            setScroll(target.component, position, scrolled);
+        } else {
+            for (GameInterface layer = parentOf(target.component); layer != null; layer = parentOf(layer)) {
+                if (!scrollable(layer)) {
+                    continue;
+                }
+                // Places as they are now, after any layer inside this one has scrolled.
+                Widget child = find(widgetId);
+                Widget box = find(layer.id);
+                int top = child.y - box.y + layer.scrollY;
+                int bottom = top + child.component.height;
+                int scrollY = layer.scrollY;
+                if (top < scrollY) {
+                    scrollY = top;
+                } else if (bottom > scrollY + layer.height) {
+                    scrollY = bottom - layer.height;
+                }
+                setScroll(layer, scrollY, scrolled);
+            }
+        }
+        Map<String, Object> result = Json.object();
+        result.put("scrolled", scrolled);
+        result.put("widget", find(widgetId).toJson());
+        return result;
+    }
+
+    private static boolean scrollable(GameInterface component) {
+        return component.type == GameInterfaceType.LAYER && component.scrollableHeight > component.height;
+    }
+
+    /**
+     * The layer a component sits in: a static child names its parent by index within the interface, a child created
+     * at run time by the parent's full id.
+     */
+    private static GameInterface parentOf(GameInterface component) {
+        if (component.layer == -1) {
+            return null;
+        }
+        GameInterface[] siblings = GameInterface.components[component.id >>> 16];
+        int index = component.layer > 0xffff ? component.layer & 0xffff : component.layer;
+        return siblings != null && index < siblings.length ? siblings[index] : null;
+    }
+
+    private static void setScroll(GameInterface layer, int scrollY, List<Object> scrolled) {
+        layer.scrollY = Math.max(0, Math.min(scrollY, layer.scrollableHeight - layer.height));
+        // What the scroll bar sets after moving a layer, so the area is drawn again with it.
+        GameInterface.redrawTabArea = true;
+        ChatBox.redrawChatbox = true;
+        Map<String, Object> entry = Json.object();
+        entry.put("layer", "widget:" + layer.id);
+        entry.put("scrollY", layer.scrollY);
+        entry.put("scrollableHeight", layer.scrollableHeight);
+        entry.put("height", layer.height);
+        scrolled.add(entry);
+    }
+
+    /**
      * The open interfaces, area by area, with every widget's place and text.
      */
     public static Map<String, Object> dump() {
