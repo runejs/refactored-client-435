@@ -8,8 +8,12 @@ import org.runejs.client.frame.ScreenController;
 import org.runejs.client.input.MouseHandler;
 import org.runejs.client.media.Rasterizer3D;
 import org.runejs.client.media.renderable.actor.Actor;
+import org.runejs.client.media.renderable.GameObject;
+import org.runejs.client.media.renderable.Model;
 import org.runejs.client.media.renderable.actor.Player;
 import org.runejs.client.scene.Point2d;
+import org.runejs.client.scene.tile.SceneTile;
+import org.runejs.client.scene.tile.WallDecoration;
 
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -178,6 +182,16 @@ public final class Interaction {
             json.put("menu", menu);
             return json;
         }
+    }
+
+    /**
+     * The menu the client offers with the mouse at a screen position, whatever is there: for finding where something
+     * can be clicked when pointing at it by its place fails.
+     */
+    public Map<String, Object> menuAt(int screenX, int screenY) {
+        hover(screenX, screenY);
+        List<MenuRow> menu = currentMenu();
+        return new Hover(screenX, screenY, menu, new ArrayList<MenuRow>()).toJson();
     }
 
     /**
@@ -609,6 +623,7 @@ public final class Interaction {
                 int fineX = localX * TILE_UNITS + TILE_UNITS / 2;
                 int fineY = localY * TILE_UNITS + TILE_UNITS / 2;
                 if (ref.kind == EntityRef.Kind.OBJECT) {
+                    addWallDecorationPoints(points, ref, localX, localY);
                     for (int height : OBJECT_HEIGHTS) {
                         addProjected(points, height, fineY, fineX);
                     }
@@ -669,6 +684,49 @@ public final class Interaction {
         result.put("tab", tab);
         result.put("screen", Perception.position(button[0], button[1]));
         return result;
+    }
+
+    /**
+     * A wall decoration (a lever, a torch, a sign) hangs where the client put it: pushed in from its wall's edge and
+     * at a height of its own, often far from its tile's centre and edges and above every height tried for walls
+     * (the Deserted Keep's lever is one). So it is pointed at where the scene holds it: the middle of its model and
+     * the middles of its upper and lower halves, turned as the renderer turns it.
+     */
+    private static void addWallDecorationPoints(List<Point2d> points, EntityRef ref, int localX, int localY) {
+        SceneTile tile = Game.currentScene.tileArray[Player.worldLevel][localX][localY];
+        if (tile == null || tile.wallDecoration == null || Perception.objectIdFromHash(tile.wallDecoration.hash) != ref.id) {
+            return;
+        }
+        WallDecoration decoration = tile.wallDecoration;
+        Model model = decoration.renderable instanceof Model ? (Model) decoration.renderable
+                : decoration.renderable instanceof GameObject ? ((GameObject) decoration.renderable).getRotatedModel() : null;
+        if (model == null || model.vertexCount == 0) {
+            return;
+        }
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
+        int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
+        int minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+        for (int i = 0; i < model.vertexCount; i++) {
+            minX = Math.min(minX, model.verticesX[i]);
+            maxX = Math.max(maxX, model.verticesX[i]);
+            minY = Math.min(minY, model.verticesY[i]);
+            maxY = Math.max(maxY, model.verticesY[i]);
+            minZ = Math.min(minZ, model.verticesZ[i]);
+            maxZ = Math.max(maxZ, model.verticesZ[i]);
+        }
+        int centreX = (minX + maxX) / 2;
+        int centreZ = (minZ + maxZ) / 2;
+        // The decoration's face turns the model as Model.projectVertices does
+        int face = decoration.face & 0x7ff;
+        int sine = Model.SINE[face];
+        int cosine = Model.COSINE[face];
+        int east = centreZ * sine + centreX * cosine >> 16;
+        int north = centreZ * cosine - centreX * sine >> 16;
+        // A model's y grows downwards: its top is minY, and a height above the floor is -y
+        int middle = (minY + maxY) / 2;
+        for (int y : new int[] {middle, (minY + middle) / 2, (middle + maxY) / 2}) {
+            addProjected(points, -y, decoration.y + north, decoration.x + east);
+        }
     }
 
     private static void addProjected(List<Point2d> points, int height, int fineY, int fineX) {

@@ -111,6 +111,8 @@ public final class HarnessCommands {
                 return Perception.look(Json.intValue(request, "radius", DEFAULT_RADIUS));
             case "menu":
                 return interaction.hoverOver(EntityRef.parse(Json.stringValue(request, "entity"))).toJson();
+            case "menu_at":
+                return interaction.menuAt(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
             case "press":
                 interaction.press(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
                 return Interaction.camera();
@@ -121,6 +123,13 @@ public final class HarnessCommands {
                 return interaction.openMenu(EntityRef.parse(Json.stringValue(request, "entity")));
             case "click":
                 return interaction.click(EntityRef.parse(Json.stringValue(request, "entity")), Json.stringValue(request, "option"));
+            case "scroll": {
+                EntityRef widget = EntityRef.parse(Json.stringValue(request, "entity"));
+                if (widget.kind != EntityRef.Kind.WIDGET) {
+                    throw new IllegalArgumentException("scroll takes a widget, not " + widget);
+                }
+                return Widgets.scroll(widget.id, request.containsKey("to") ? Json.intValue(request, "to", 0) : null);
+            }
             case "click_tile":
                 return interaction.clickTile(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
             case "click_minimap":
