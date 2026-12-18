@@ -157,8 +157,9 @@ public class Configuration {
             RSA_PUBLIC_KEY = new BigInteger(String.valueOf(getOrDefault(rsa, "rsaPub", RSA_PUBLIC_KEY.toString())));
             RSA_MODULUS = new BigInteger(String.valueOf(getOrDefault(rsa, "rsaModulus", RSA_MODULUS.toString())));
             USE_STATIC_DETAILS = getOrDefault(login, "useStaticCredentials", USE_STATIC_DETAILS);
-            USERNAME = getOrDefault(login, "username", USERNAME);
-            PASSWORD = getOrDefault(login, "password", PASSWORD);
+            // Read as text whatever YAML made of them: a password of digits alone is a number to it
+            USERNAME = String.valueOf(getOrDefault(login, "username", (Object) USERNAME));
+            PASSWORD = String.valueOf(getOrDefault(login, "password", (Object) PASSWORD));
             ROOFS_ENABLED = getOrDefault(game, "roofsEnabled", ROOFS_ENABLED);
             SHIFT_CLICK_MODIFIER = getOrDefault(game, "shiftClickModifier", SHIFT_CLICK_MODIFIER);
             SOUND_MUTED = getOrDefault(game, "soundMuted", SOUND_MUTED);
@@ -174,9 +175,10 @@ public class Configuration {
             GPU_EXTENDED_TERRAIN = getOrDefault(gpu, "extendedTerrain", GPU_EXTENDED_TERRAIN);
 
         } catch (Exception e) {
-            System.out.println("Unable to load client config - using defaults.");
+            // The player's file stays as it is: writing the defaults over it would lose every setting in it, and
+            // the credentials they put there, for one value the client could not read
+            System.out.println("Unable to read the client config at " + clientConfigPath + " - using defaults for the rest.");
             e.printStackTrace();
-            writeDefaultConfig();
         }
     }
 
@@ -217,7 +219,8 @@ public class Configuration {
         Map<String, Object> login = new HashMap<>();
         login.put("useStaticCredentials", USE_STATIC_DETAILS);
         login.put("username", USERNAME);
-        login.put("password", PASSWORD);
+        // A password goes into the file only when the player asked for stored credentials; one they typed never does
+        login.put("password", USE_STATIC_DETAILS ? PASSWORD : "");
 
         Map<String, Object> game = new HashMap<>();
         game.put("roofsEnabled", ROOFS_ENABLED);
@@ -307,7 +310,8 @@ public class Configuration {
     public static BigInteger RSA_MODULUS = new BigInteger("119568088839203297999728368933573315070738693395974011872885408638642676871679245723887367232256427712869170521351089799352546294030059890127723509653145359924771433131004387212857375068629466435244653901851504845054452735390701003613803443469723435116497545687393297329052988014281948392136928774011011998343");
 
     /**
-     * Use static username/password pair.
+     * Whether the config file's username and password fill the login screen (login.useStaticCredentials), so the
+     * player only presses Log in. A release's first run writes false; a development build's default is true.
      */
     public static boolean USE_STATIC_DETAILS = true;
 

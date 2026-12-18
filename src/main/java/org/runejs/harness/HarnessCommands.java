@@ -9,6 +9,7 @@ import org.runejs.client.net.codec.MessageDecoder;
 import org.runejs.client.frame.ScreenController;
 import org.runejs.client.scene.SceneCamera;
 import org.runejs.client.GameSocket;
+import org.runejs.client.LoginScreen;
 import org.runejs.client.MovedStatics;
 import org.runejs.client.cache.def.VarPlayerDefinition;
 import org.runejs.client.cache.media.AnimationSequence;
@@ -246,6 +247,12 @@ public final class HarnessCommands {
             // The login screen's message, as its three lines: what a player is told when a login fails
             status.put("loginMessage", Arrays.asList(String.valueOf(Native.loginScreenMessageLineOne),
                     String.valueOf(Native.loginScreenMessageLineTwo), String.valueOf(Native.loginScreenMessageLineThree)));
+            // Which of its screens shows, and what its fields hold: the username, and only the password's length
+            Map<String, Object> loginScreen = Json.object();
+            loginScreen.put("state", String.valueOf(LoginScreen.loginScreenState()));
+            loginScreen.put("username", String.valueOf(Native.username));
+            loginScreen.put("passwordLength", Native.password == null ? 0 : Native.password.length());
+            status.put("loginScreen", loginScreen);
         }
         if (Perception.inGame()) {
             status.put("cutscene", CutsceneCameraView.describe());
