@@ -41,14 +41,28 @@ public class Configuration {
     public static int RELEASE_VERSION = 0;
 
     /**
+     * The release's id, YYMMDDNN: the date it was built and its patch number that day (26121801 is 2026-12-18, patch
+     * 1). Sent in the login block, so a server can refuse a release older than it needs with login response 6; 0 in a
+     * development build.
+     */
+    public static int RELEASE_ID = 0;
+
+    /**
+     * Where players get the current release, told to a player whose client the server turned away as too old; null
+     * when the release was built without one.
+     */
+    public static String DOWNLOAD_URL = null;
+
+    /**
      * What this client can take that the 435 client could not, as bits sent with the release version (its high 16
      * bits): {@link #FEATURE_DEFINITIONS} and {@link #FEATURE_SEQUENCES}. A server sends a feature's packets only to
      * a client that has its bit.
      */
     public static final int FEATURE_DEFINITIONS = 1;
     /**
-     * Sequences (archive 2, group 12) in the newer format: opcode 1's frame count is a u16, and opcode 13 carries
-     * frame sounds. A server whose cache has them turns away clients without this bit.
+     * Sequences in the newer format, from archive 2's group 64 when the server serves it (opcode 1's frame count is
+     * a u16, and opcode 13 carries frame sounds). A server whose content needs them turns away clients without this
+     * bit.
      */
     public static final int FEATURE_SEQUENCES = 2;
     public static final int FEATURES = FEATURE_DEFINITIONS | FEATURE_SEQUENCES;
@@ -88,6 +102,9 @@ public class Configuration {
         GAME_PORT = getOrDefault(net, "game_port", GAME_PORT);
         SERVER_DISPLAY_NAME = getOrDefault(RELEASE, "serverDisplayName", SERVER_DISPLAY_NAME);
         RELEASE_VERSION = getOrDefault(RELEASE, "version", RELEASE_VERSION);
+        RELEASE_ID = getOrDefault(RELEASE, "releaseId", RELEASE_ID);
+        Object downloadUrl = RELEASE.get("downloadUrl");
+        DOWNLOAD_URL = downloadUrl == null || String.valueOf(downloadUrl).isEmpty() ? null : String.valueOf(downloadUrl);
         // A player's menus show no ids, whatever an older release's first run wrote into the config file (it wrote
         // true); the console's debug command still shows them for the session.
         DEBUG_CONTEXT = false;

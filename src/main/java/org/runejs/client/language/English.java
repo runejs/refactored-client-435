@@ -90,7 +90,6 @@ public class English {
     public static String password = "Password: ";
     public static String pleaseCloseInterfaceBeforeReportAbuse = "Please close the interface you have open before using 'report abuse'";
     public static String pleaseContactCustomerSupport = "Please contact customer support.";
-    public static String pleaseReloadThisPage = "Please reload this page.";
     public static String pleaseRemove = "Please remove ";
     public static String pleaseUseADifferentWorld = "Please use a different world.";
     public static String pleaseWait5MinutesBeforeTryingAgain = "Please wait 5 minutes before trying again.";
@@ -99,7 +98,9 @@ public class English {
     public static String privateChat = "Private chat";
     public static String remove = "Remove";
     public static String reportAbuse = "Report abuse";
-    public static String gameHasBeenUpdated = Configuration.SERVER_DISPLAY_NAME + " has been updated!";
+    public static String runejsHasBeenUpdated = "RuneJS has been updated.";
+    public static String getTheNewClient = "Get the new client:";
+    public static String askForTheNewClient = "Ask for the new client.";
     public static String gameIsLoadingPleaseWait = Configuration.SERVER_DISPLAY_NAME + " is loading - please wait...";
     public static String sidePanelRedrawn = "Side panel redrawn";
     public static String prefixSkill = "skill-";

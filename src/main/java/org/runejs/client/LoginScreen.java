@@ -963,7 +963,12 @@ public class LoginScreen {
         } else if (responseCode == 5) {
             setLoginScreenMessage(English.yourAccountIsAlreadyLoggedIn, English.tryAgainIn60Secs, "");
         } else if (responseCode == 6) {
-            setLoginScreenMessage(English.gameHasBeenUpdated, English.pleaseReloadThisPage, "");
+            // The server needs a newer release: say where to get it, the link on a line of its own to fit the box
+            if (Configuration.DOWNLOAD_URL != null) {
+                setLoginScreenMessage(English.runejsHasBeenUpdated, English.getTheNewClient, Configuration.DOWNLOAD_URL);
+            } else {
+                setLoginScreenMessage(English.runejsHasBeenUpdated, English.askForTheNewClient, "");
+            }
         } else if (responseCode == 7) {
             setLoginScreenMessage(English.theWorldIsFull, English.pleaseUseADifferentWorld, "");
         } else if (responseCode == 8) {

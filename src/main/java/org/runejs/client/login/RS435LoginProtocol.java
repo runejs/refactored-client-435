@@ -40,6 +40,12 @@ public class RS435LoginProtocol implements LoginProtocol {
         LOGIN_ACCEPTED_BODY
     }
 
+    /**
+     * Marks the release id appended to the login block's RSA part, after the password. A stock RuneJS login server
+     * stops reading at the password, so it never sees it; ours reads the id when this byte follows.
+     */
+    public static final int RELEASE_ID_MARKER = 0x52;
+
     private Stage stage = Stage.DESTROY;
 
     /**
@@ -332,7 +338,8 @@ public class RS435LoginProtocol implements LoginProtocol {
                                 rsa,
                                 435,
                                 VertexNormal.lowMemory,
-                                crcs
+                                crcs,
+                                Configuration.RELEASE_ID
                         )
                 );
 
@@ -464,6 +471,9 @@ public class RS435LoginProtocol implements LoginProtocol {
         buffer.putIntBE(message.uid);
         buffer.putLongBE(TextUtils.nameToLong(message.username.toString()));
         buffer.method505(message.password);
+        // The revision above stays 435, which a stock login server insists on; what release this is goes here
+        buffer.putByte(RELEASE_ID_MARKER);
+        buffer.putIntBE(message.releaseId);
 
         if (message.rsa != null) {
             buffer.applyRSA(message.rsa.modulus, message.rsa.publicKey);
