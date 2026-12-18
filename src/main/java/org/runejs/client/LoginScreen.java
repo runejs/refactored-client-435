@@ -113,6 +113,13 @@ public class LoginScreen {
      *
      * @param state The new login screen state
      */
+    /**
+     * Which of its screens the login screen shows.
+     */
+    public static LoginScreenState loginScreenState() {
+        return loginScreenState;
+    }
+
     public static void setLoginScreenState(LoginScreenState state) {
         loginScreenState = state;
         switch (state) {
@@ -224,6 +231,17 @@ public class LoginScreen {
     }
 
     /**
+     * Shows the username and password fields, the username focused.
+     */
+    private static void showLoginInput() {
+        setLoginScreenState(LoginScreenState.LOGIN_INPUT);
+        loginScreenFocus = 0;
+        Native.loginScreenMessageLineOne = "";
+        Native.loginScreenMessageLineTwo = English.enterYourUsernameAndPassword;
+        Native.loginScreenMessageLineThree = "";
+    }
+
+    /**
      * Handles the initial login screen state, showing options to log in or create an account.
      *
      * @param mouseX    The x-coordinate of the mouse click
@@ -237,13 +255,7 @@ public class LoginScreen {
         // Check if the login button is clicked
         if (clickType == 1 && mouseX >= loginButtonX - 75 && mouseX <= loginButtonX + 75
                 && mouseY >= loginButtonY - 20 && mouseY <= loginButtonY + 20) {
-            // Transition to login input state
-            setLoginScreenState(LoginScreenState.LOGIN_INPUT);
-
-            loginScreenFocus = 0;
-            Native.loginScreenMessageLineOne = "";
-            Native.loginScreenMessageLineTwo = English.enterYourUsernameAndPassword;
-            Native.loginScreenMessageLineThree = "";
+            showLoginInput();
         }
 
         // Create account logic
@@ -824,7 +836,12 @@ public class LoginScreen {
             Native.username = Configuration.getUsername();
             Native.password = Configuration.getPassword();
             anIntArray178 = new int[32768];
-            setLoginScreenState(LoginScreenState.INITIAL);
+            if (Configuration.USE_STATIC_DETAILS && Native.username.length() > 0) {
+                // The config filled the fields in: open on them, so the player only presses Log in
+                showLoginInput();
+            } else {
+                setLoginScreenState(LoginScreenState.INITIAL);
+            }
 
             if (MusicSystem.musicVolume != 0 && !VertexNormal.lowMemory)
                 MusicSystem.playLoginScreenMusic(false, CacheArchive.musicCacheArchive, 0, Native.titleSong, 10, "", MusicSystem.musicVolume);
