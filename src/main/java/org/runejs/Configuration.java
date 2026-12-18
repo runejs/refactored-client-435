@@ -88,6 +88,12 @@ public class Configuration {
      */
     private static void applyRelease(boolean defaults) {
         if (RELEASE == null) {
+            // A development build has no release, but a test may run it as one: -Drunejs.client.releaseId and
+            // -Drunejs.client.downloadUrl, as -Drunejs.client.config points it at a configuration. Without them it
+            // sends release id 0 and has no link. A release jar always uses what it was built with.
+            RELEASE_ID = Integer.getInteger("runejs.client.releaseId", 0);
+            String downloadUrl = System.getProperty("runejs.client.downloadUrl");
+            DOWNLOAD_URL = downloadUrl == null || downloadUrl.isEmpty() ? null : downloadUrl;
             return;
         }
         if (defaults) {
