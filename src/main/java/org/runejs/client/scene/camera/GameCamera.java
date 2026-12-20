@@ -34,7 +34,10 @@ public abstract class GameCamera implements Camera {
         // (jkm) there's a chance that this won't play nicely with the offsets, and maybe we should create
         //       a `getRawRotation` function or something to get rotation without offsets. Revisit this and
         //       check it's all working perfectly in all edge cases.
-        return this.rotation.add(this.offsetRotation);
+        // A pitch shake moves the pitch within the camera's own bounds, as the 435 client clamps it to 128-383
+        CameraRotation shaken = this.rotation.add(this.offsetRotation);
+        int pitch = this.getClampedPitch(shaken.pitch);
+        return pitch == shaken.pitch ? shaken : new CameraRotation(shaken.yaw, pitch);
     }
 
     public void setYaw(int yaw) {
