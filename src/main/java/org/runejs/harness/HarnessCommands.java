@@ -547,6 +547,10 @@ public final class HarnessCommands {
         result.put("frameLengths", frameLengths);
         result.put("cycles", cycles);
         result.put("ticks", cycles / CYCLES_PER_TICK);
+        // Which group it came from (12, the 435's, or 64, the newer format's), and the sound on each frame (0 for none)
+        result.put("group", AnimationSequence.serverHasNewerFormat() ? AnimationSequence.CONFIG_GROUP_SEQUENCES_NEWER
+                : AnimationSequence.CONFIG_GROUP_SEQUENCES);
+        result.put("frameSounds", sequence.frameSounds == null ? null : sequence.frameSounds);
         return result;
     }
 
