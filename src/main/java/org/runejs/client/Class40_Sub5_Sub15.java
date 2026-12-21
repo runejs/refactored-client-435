@@ -68,6 +68,7 @@ public class Class40_Sub5_Sub15 extends CachedNode {
                     actor.anInt3116 = 0;
                     actor.anInt3120 = 0;
                 }
+                AnimationSequence.playFrameSound(actor, AnimationSequence.FRAME_SOUND_STANCE, actor.anInt3077, actor.anInt3116);
             }
         }
         if(actor.graphicId != -1 && MovedStatics.pulseCycle >= actor.graphicDelay) {
@@ -88,6 +89,8 @@ public class Class40_Sub5_Sub15 extends CachedNode {
                     }
                     if(animationSequence.frameIds.length <= actor.anInt3140 && (actor.anInt3140 < 0 || animationSequence.frameIds.length <= actor.anInt3140))
                         actor.graphicId = -1;
+                    else
+                        AnimationSequence.playFrameSound(actor, AnimationSequence.FRAME_SOUND_GRAPHIC, i, actor.anInt3140);
                 }
             }
         }
@@ -115,6 +118,8 @@ public class Class40_Sub5_Sub15 extends CachedNode {
                         if(actor.anInt3104 < 0 || actor.anInt3104 >= animationSequence.frameIds.length)
                             actor.playingAnimation = -1;
                     }
+                    if(actor.playingAnimation != -1)
+                        AnimationSequence.playFrameSound(actor, AnimationSequence.FRAME_SOUND_ACTION, actor.playingAnimation, actor.anInt3104);
                     actor.aBoolean3105 = animationSequence.stretches;
                 } else
                     actor.playingAnimation = -1;

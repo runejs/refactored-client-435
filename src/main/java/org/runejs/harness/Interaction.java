@@ -195,6 +195,57 @@ public final class Interaction {
     }
 
     /**
+     * Right-clicks a screen position and chooses a row of the menu the client offers there, as a player would: for
+     * things only reachable by where they are, such as an item in a trade's offer panel, and any right-click option
+     * on an interface. The row is named by its option ("Offer 5"), by its whole text ("Offer 5 Coins"), or by its
+     * place in the menu as drawn, 0 being the top row (the left-click default); Cancel is never chosen. Names match
+     * whatever their case, and a hyphen as a space, so the server's "offer-5" names the client's "Offer 5".
+     *
+     * @return the menu that was offered, and the row chosen
+     */
+    public Map<String, Object> menuPick(int screenX, int screenY, Object option) {
+        if (option == null) {
+            throw new IllegalArgumentException("menu_pick needs an option: its text, or its row from the top");
+        }
+        hover(screenX, screenY);
+        List<MenuRow> menu = currentMenu();
+        Hover hover = new Hover(screenX, screenY, menu, new ArrayList<MenuRow>());
+        MenuRow chosen = null;
+        if (option instanceof Number) {
+            int index = ((Number) option).intValue();
+            if (index >= 0 && index < menu.size()) {
+                chosen = menu.get(index);
+            }
+        } else {
+            String wanted = menuName(String.valueOf(option));
+            for (MenuRow row : menu) {
+                if (menuName(row.option).equals(wanted) || menuName(row.text).equals(wanted)) {
+                    chosen = row;
+                    break;
+                }
+            }
+        }
+        if (chosen == null) {
+            List<String> offered = new ArrayList<String>();
+            for (MenuRow row : menu) {
+                offered.add(stripColours(row.text));
+            }
+            throw new IllegalStateException("\"" + option + "\" is not offered at (" + screenX + ", " + screenY + "): the menu there is " + offered);
+        }
+        selectRow(chosen, hover);
+        Map<String, Object> result = hover.toJson();
+        result.put("clicked", chosen.toJson());
+        return result;
+    }
+
+    /**
+     * A menu option or line as {@link #menuPick} compares it: without colours, in lower case, a hyphen as a space.
+     */
+    private static String menuName(String text) {
+        return stripColours(text).toLowerCase().replace('-', ' ').replaceAll("\\s+", " ").trim();
+    }
+
+    /**
      * Finds a screen position at which the client offers a menu for {@code ref}. Several heights on the entity are
      * tried, since where a model is hit depends on its shape; the first that yields the entity's own rows wins.
      */

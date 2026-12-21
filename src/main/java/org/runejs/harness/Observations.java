@@ -4,6 +4,8 @@ import org.runejs.client.Game;
 import org.runejs.client.message.InboundMessage;
 import org.runejs.client.message.handler.MessageHandlerRegistry;
 import org.runejs.client.message.inbound.updating.UpdateNPCsInboundMessage;
+import org.runejs.client.cache.media.AnimationSequence;
+import org.runejs.client.media.renderable.actor.Actor;
 import org.runejs.client.media.renderable.actor.Npc;
 import org.runejs.client.media.renderable.actor.Player;
 
@@ -26,7 +28,8 @@ import java.util.Map;
  * definition id, so background characters can be watched.
  */
 public final class Observations
-        implements MessageHandlerRegistry.InboundMessageListener, Player.UpdateListener, Npc.UpdateListener {
+        implements MessageHandlerRegistry.InboundMessageListener, Player.UpdateListener, Npc.UpdateListener,
+        AnimationSequence.FrameSoundListener {
     private static final String[] CLASS_SUFFIXES = {"InboundMessage", "Message"};
     /**
      * Enough for several hundred ticks of a busy scene; beyond that the oldest are dropped rather than growing
@@ -42,6 +45,39 @@ public final class Observations
         Game.handlerRegistry.addListener(this);
         Player.updateListener = this;
         Npc.updateListener = this;
+        AnimationSequence.frameSoundListener = this;
+    }
+
+    /**
+     * A sound the client played from an animation's frame (not one the server sent), with whose animation it was:
+     * "self", "npc:index" or "player:index".
+     */
+    public void onFrameSound(Actor actor, int sequenceId, int frame, int soundId, int loops, int radius) {
+        Map<String, Object> details = Json.object();
+        details.put("soundId", soundId);
+        details.put("sequence", sequenceId);
+        details.put("frame", frame);
+        details.put("loops", loops);
+        details.put("radius", radius);
+        details.put("actor", actorRef(actor));
+        record("sound.frame", details);
+    }
+
+    private static String actorRef(Actor actor) {
+        if (actor == Player.localPlayer) {
+            return "self";
+        }
+        for (int i = 0; i < Player.npcs.length; i++) {
+            if (Player.npcs[i] == actor) {
+                return "npc:" + i;
+            }
+        }
+        for (int i = 0; i < Player.trackedPlayers.length; i++) {
+            if (Player.trackedPlayers[i] == actor) {
+                return "player:" + i;
+            }
+        }
+        return "unknown";
     }
 
     /**

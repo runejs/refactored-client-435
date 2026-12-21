@@ -10,14 +10,19 @@ public class CameraRotation {
     public final int pitchSine;
     public final int pitchCosine;
 
+    /**
+     * @param yaw   any angle, in the client's 2048 steps a turn; a shake's offset goes negative, and it is wrapped
+     * @param pitch the camera's pitch, or, for a shake's offset, how far it moves the pitch (which may be negative);
+     *              its sine is the wrapped angle's, and a camera clamps the pitch it ends up with
+     */
     public CameraRotation(int yaw, int pitch) {
         this.yaw = yaw & 0x7ff;
         this.pitch = pitch;
 
-        pitchSine = Model.SINE[pitch];
-        pitchCosine = Model.COSINE[pitch];
-        yawSine = Model.SINE[yaw];
-        yawCosine = Model.COSINE[yaw];
+        pitchSine = Model.SINE[pitch & 0x7ff];
+        pitchCosine = Model.COSINE[pitch & 0x7ff];
+        yawSine = Model.SINE[this.yaw];
+        yawCosine = Model.COSINE[this.yaw];
     }
 
     public CameraRotation add(CameraRotation other) {

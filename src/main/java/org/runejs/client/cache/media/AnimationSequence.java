@@ -6,6 +6,7 @@ import org.runejs.client.io.Buffer;
 import org.runejs.client.media.renderable.Model;
 import org.runejs.client.node.CachedNode;
 import org.runejs.client.node.NodeCache;
+import org.runejs.client.sound.SoundSystem;
 
 public class AnimationSequence extends CachedNode {
     private static CacheArchive definitionArchive;
@@ -110,6 +111,56 @@ public class AnimationSequence extends CachedNode {
      * Whether the server serves sequences in the newer format: archive 2's reference table, as the server last sent
      * it, lists {@link #CONFIG_GROUP_SEQUENCES_NEWER}. Asked at every lookup, so a client follows the server it is on.
      */
+    /**
+     * Told of each frame sound the client plays, with the actor that plays it; null when nothing listens.
+     */
+    public interface FrameSoundListener {
+        void onFrameSound(org.runejs.client.media.renderable.actor.Actor actor, int sequenceId, int frame, int soundId, int loops, int radius);
+    }
+
+    public static FrameSoundListener frameSoundListener;
+
+    /** Which of an actor's animations a frame sound belongs to. */
+    public static final int FRAME_SOUND_ACTION = 0, FRAME_SOUND_STANCE = 1, FRAME_SOUND_GRAPHIC = 2;
+
+    /**
+     * Plays the sound of the frame an actor's animation is on, once, as the frame begins: a sequence in the newer
+     * format can name one per frame (opcode 13), as OSRS does: the sound's id in the high 16 bits, how many times it
+     * plays in bits 4-6, and in the low four bits how many tiles away it is heard. It is an area sound at the actor's
+     * tile, which falls off with distance as one the server sends does. Sequences in the 435 format have none.
+     *
+     * @param channel {@link #FRAME_SOUND_ACTION}, {@link #FRAME_SOUND_STANCE} or {@link #FRAME_SOUND_GRAPHIC}
+     */
+    public static void playFrameSound(org.runejs.client.media.renderable.actor.Actor actor, int channel, int sequenceId, int frame) {
+        if (actor.frameSoundSequence[channel] == sequenceId && actor.frameSoundFrame[channel] == frame) {
+            return;
+        }
+        actor.frameSoundSequence[channel] = sequenceId;
+        actor.frameSoundFrame[channel] = frame;
+        AnimationSequence sequence = sequenceId == -1 ? null : getAnimationSequence(sequenceId);
+        if (sequence == null || sequence.frameSounds == null || frame < 0 || frame >= sequence.frameSounds.length) {
+            return;
+        }
+        int value = sequence.frameSounds[frame];
+        if (value == 0) {
+            return;
+        }
+        int soundId = value >> 8;
+        int loops = value >> 4 & 0x7;
+        int radius = value & 0xf;
+        // An area sound of no reach would divide by zero where the client works out its volume; no sequence we
+        // have names one, so it is not played rather than guessed at
+        if (radius == 0) {
+            return;
+        }
+        int tileX = actor.worldX >> 7;
+        int tileY = actor.worldY >> 7;
+        SoundSystem.play(soundId, loops, 0, radius + (tileY << 8) + (tileX << 16));
+        if (frameSoundListener != null) {
+            frameSoundListener.onFrameSound(actor, sequenceId, frame, soundId, loops, radius);
+        }
+    }
+
     public static boolean serverHasNewerFormat() {
         int[][] groups = definitionArchive.fileIds;
         return groups != null && CONFIG_GROUP_SEQUENCES_NEWER < groups.length && groups[CONFIG_GROUP_SEQUENCES_NEWER] != null;

@@ -77,6 +77,12 @@ public abstract class Actor extends Renderable {
     public int anInt3139;
     public int anInt3140;
     public int playingAnimation;
+    /**
+     * The sequence and frame whose sound each of the actor's three animations (its action, its stance or walk, its
+     * graphic) last played, so a frame's sound plays once as the frame begins: -1 for none yet.
+     */
+    public final int[] frameSoundSequence = {-1, -1, -1};
+    public final int[] frameSoundFrame = {-1, -1, -1};
     public int standTurnAnimationId;
     public int facePositionX;
 
