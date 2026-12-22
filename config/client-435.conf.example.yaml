@@ -17,6 +17,8 @@ game:
   renderFlames: true
   resizable: false
   shiftClickModifier: true
+  # Space turns the pages of a dialogue, and 1 to 5 choose an option or an item to make. Ours, not the game's of 2006.
+  dialogueKeys: true
 serverDisplayName: Build 435
 gpu:
   # Draw the 3D scene with OpenGL (offscreen, read back into the client's frame). Falls back to software if the

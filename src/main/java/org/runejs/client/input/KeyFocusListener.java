@@ -10,11 +10,18 @@ import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.lang.reflect.Method;
+import java.util.HashSet;
+import java.util.Set;
 
 public class KeyFocusListener implements KeyListener, FocusListener {
     private static volatile int framesSinceKeyboardInput = 0;
     private static int[] OBFUSCATED_KEY_CODES = new int[]{-1, -1, -1, -1, -1, -1, -1, -1, 85, 80, 84, -1, 91, -1, -1, -1, 81, 82, 86, -1, -1, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, 83, 104, 105, 103, 102, 96, 98, 97, 99, -1, -1, -1, -1, -1, -1, -1, 25, 16, 17, 18, 19, 20, 21, 22, 23, 24, -1, -1, -1, -1, -1, -1, -1, 48, 68, 66, 50, 34, 51, 52, 53, 39, 54, 55, 56, 70, 69, 40, 41, 32, 35, 49, 36, 38, 67, 33, 65, 37, 64, -1, -1, -1, -1, -1, 228, 231, 227, 233, 224, 219, 225, 230, 226, 232, 89, 87, -1, 88, 229, 90, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, -1, -1, -1, 101, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 100, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     public static int anInt2543 = 0;
+    /** Beside the queue of typed keys (MovedStatics.anIntArray2113 and 2764): whether the key was already down. */
+    public static final boolean[] keyRepeats = new boolean[128];
+    /** The same of the key taken from the queue last. */
+    public static boolean lastKeyWasRepeat = false;
+    private static final Set<Integer> keysDown = new HashSet<>();
 
     static {
         for (int divident = 0; divident < 256; divident++) {
@@ -106,6 +113,7 @@ public class KeyFocusListener implements KeyListener, FocusListener {
     public synchronized void focusLost(FocusEvent arg0) {
         if (Game.keyFocusListener != null) {
             anInt2543 = -1;
+            keysDown.clear();
         }
     }
 
@@ -114,6 +122,7 @@ public class KeyFocusListener implements KeyListener, FocusListener {
             framesSinceKeyboardInput = 0;
             int obfuscatedKeyCode = keyEvent.getKeyCode();
             int eventKeyCode = keyEvent.getKeyCode();
+            boolean repeat = !keysDown.add(eventKeyCode);
             if (obfuscatedKeyCode >= 0 && OBFUSCATED_KEY_CODES.length > obfuscatedKeyCode) {
                 obfuscatedKeyCode = OBFUSCATED_KEY_CODES[obfuscatedKeyCode];
                 if ((0x80 & obfuscatedKeyCode) != 0) {
@@ -150,6 +159,7 @@ public class KeyFocusListener implements KeyListener, FocusListener {
                 if (MovedStatics.anInt1389 != i_5_) {
                     MovedStatics.anIntArray2113[MovedStatics.anInt2598] = obfuscatedKeyCode;
                     MovedStatics.anIntArray2764[MovedStatics.anInt2598] = keyChar;
+                    keyRepeats[MovedStatics.anInt2598] = repeat;
                     MovedStatics.anInt2598 = i_5_;
                 }
             }
@@ -161,6 +171,7 @@ public class KeyFocusListener implements KeyListener, FocusListener {
         if (Game.keyFocusListener != null) {
             framesSinceKeyboardInput = 0;
             int i = arg0.getKeyCode();
+            keysDown.remove(i);
 
             if (i == KeyEvent.VK_SHIFT) {
                 Game.shiftPressed = false;

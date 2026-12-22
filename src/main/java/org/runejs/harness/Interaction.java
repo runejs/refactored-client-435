@@ -4,6 +4,7 @@ import org.runejs.client.ActionRowType;
 import org.runejs.client.Game;
 import org.runejs.client.MovedStatics;
 import org.runejs.client.cache.media.gameInterface.GameInterface;
+import org.runejs.client.frame.ChatBox;
 import org.runejs.client.frame.ScreenController;
 import org.runejs.client.input.MouseHandler;
 import org.runejs.client.media.Rasterizer3D;
@@ -421,6 +422,37 @@ public final class Interaction {
     private static void typeKey(int keyCode, char keyChar) {
         Game.keyFocusListener.keyPressed(keyEvent(KeyEvent.KEY_PRESSED, keyCode, keyChar));
         Game.keyFocusListener.keyReleased(keyEvent(KeyEvent.KEY_RELEASED, keyCode, keyChar));
+    }
+
+    /**
+     * One event of a key on the player's keyboard. A key that goes down again without coming up is a held key's repeat.
+     *
+     * @param key "space", a digit, or "numpad" and a digit.
+     */
+    public Map<String, Object> keyEvent(String key, boolean down) {
+        String digit = key == null ? "" : key.replaceFirst("^numpad", "");
+        int keyCode;
+        char keyChar;
+        if ("space".equals(key)) {
+            keyCode = KeyEvent.VK_SPACE;
+            keyChar = ' ';
+        } else if (digit.matches("[0-9]")) {
+            keyChar = digit.charAt(0);
+            keyCode = (digit.equals(key) ? KeyEvent.VK_0 : KeyEvent.VK_NUMPAD0) + keyChar - '0';
+        } else {
+            throw new IllegalArgumentException("no key \"" + key + "\"");
+        }
+        if (down) {
+            Game.keyFocusListener.keyPressed(keyEvent(KeyEvent.KEY_PRESSED, keyCode, keyChar));
+        } else {
+            Game.keyFocusListener.keyReleased(keyEvent(KeyEvent.KEY_RELEASED, keyCode, keyChar));
+        }
+        Map<String, Object> result = Json.object();
+        result.put("key", key);
+        result.put("down", down);
+        result.put("chatInput", ChatBox.chatboxInput);
+        result.put("prompt", ChatBox.inputType == 0 ? null : ChatBox.inputMessage);
+        return result;
     }
 
     private static KeyEvent keyEvent(int id, int keyCode, char keyChar) {

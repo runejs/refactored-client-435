@@ -18,6 +18,19 @@ The client will use a set of default configurations if no file is provided. The 
 
 To provide your own configurations, copy the file [`./config/client-435.conf.example.yml`](./config/client-435.conf.example.yaml) to `client-435.conf.yaml` in your user's home directory, and modify the given configuration for your specific needs.
 
+### Keys in dialogues
+
+Space turns the pages of a dialogue in the chatbox, and 1 to 5 choose an option. In the boxes that ask what to make, 1 and up
+pick an item, and space the only one. A held key goes on to the next page as soon as it is there. The numeric keypad
+works too. The box that asks before destroying an item is answered with the mouse only.
+
+The game of 2006 had none of this: it is an addition of ours, after Old School RuneScape. To turn it off:
+
+```yaml
+game:
+  dialogueKeys: false
+```
+
 ### GPU renderer
 
 The 3D scene can be drawn with OpenGL instead of the software rasterizer. Enable it in the client configuration:
