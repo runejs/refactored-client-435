@@ -22,9 +22,12 @@ To provide your own configurations, copy the file [`./config/client-435.conf.exa
 
 Space turns the pages of a dialogue in the chatbox, and 1 to 5 choose an option. In the boxes that ask what to make, 1 and up
 pick an item, and space the only one. A held key goes on to the next page as soon as it is there. The numeric keypad
-works too. The box that asks before destroying an item is answered with the mouse only.
+works too. A key does what a left click on the same line does, and never more. The box that asks before destroying an item
+is answered with the mouse only.
 
-The game of 2006 had none of this: it is an addition of ours, after Old School RuneScape. To turn it off:
+The game of 2006 had none of this: it is an addition of ours, after Old School RuneScape. It differs from Old School
+RuneScape in the boxes that ask what to make: there the chosen amount is remembered and space repeats the last item made,
+while here a digit makes one, as the left click does. The mouse makes more. To turn the keys off:
 
 ```yaml
 game:

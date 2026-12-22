@@ -5,7 +5,6 @@ import org.runejs.client.MovedStatics;
 import org.runejs.client.cache.media.gameInterface.GameInterface;
 import org.runejs.client.frame.ChatBox;
 import org.runejs.client.language.Native;
-import org.runejs.client.media.renderable.actor.Player;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,7 +17,8 @@ import java.util.List;
  *
  * As there, every key event counts, a held key's repeats too, and a page takes one: the next page answers the same key
  * as soon as the server has sent it. In recordings a held space turns a page a tick. The keys send what the left click
- * on the same line sends.
+ * on the same line sends, and never do more than it: a "make" box makes one, where Old School RuneScape remembers the
+ * amount, and lets space repeat the last item made.
  */
 public final class DialogueKeys {
     private static final String CONTINUE_TEXT = "Click here to continue";
@@ -62,7 +62,11 @@ public final class DialogueKeys {
         if (keyChar != ' ' && (keyChar < '0' || keyChar > '9')) {
             return false;
         }
-        if (GameInterface.fullscreenInterfaceId != -1 || GameInterface.gameScreenInterfaceId != -1 || Player.cutsceneActive) {
+        if (GameInterface.fullscreenInterfaceId != -1) {
+            return false;
+        }
+        // Space turns a page wherever a click would. Digits keep out while a window is open: it may be the bank's PIN pad
+        if (GameInterface.gameScreenInterfaceId != -1 && keyChar != ' ') {
             return false;
         }
         // A message over the tutorial's chatbox: the client's own page, which any click takes away
