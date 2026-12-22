@@ -44,7 +44,7 @@ public class SocialList {
      * @return {@code true} if this list is empty, otherwise {@code false}.
      */
     public boolean isEmpty() {
-        return this.count > 0;
+        return this.count == 0;
     }
 
     /**
