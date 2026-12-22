@@ -125,6 +125,7 @@ public class RuneJS435PacketCodec extends MessagePacketCodec {
         register(PacketType.FRIEND_LOGGED_IN.getOpcode(), new FriendChangedWorldMessageDecoder());
         register(PacketType.SET_CHAT_MODES.getOpcode(), new SetChatModesMessageDecoder());
         register(PacketType.SET_FRIEND_LIST_STATUS.getOpcode(), new SetFriendsListStatusMessageDecoder());
+        register(PacketType.UPDATE_IGNORE_LIST.getOpcode(), new UpdateIgnoreListMessageDecoder());
         register(PacketType.PLAY_SONG.getOpcode(), new PlaySongMessageDecoder());
         register(PacketType.PLAY_QUICK_SONG.getOpcode(), new PlayQuickSongMessageDecoder());
         register(PacketType.PLAY_SOUND.getOpcode(), new PlaySoundMessageDecoder());
