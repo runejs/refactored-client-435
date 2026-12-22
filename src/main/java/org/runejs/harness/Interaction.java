@@ -4,6 +4,7 @@ import org.runejs.client.ActionRowType;
 import org.runejs.client.Game;
 import org.runejs.client.MovedStatics;
 import org.runejs.client.cache.media.gameInterface.GameInterface;
+import org.runejs.client.frame.ChatBox;
 import org.runejs.client.frame.ScreenController;
 import org.runejs.client.input.MouseHandler;
 import org.runejs.client.media.Rasterizer3D;
@@ -423,6 +424,37 @@ public final class Interaction {
         Game.keyFocusListener.keyReleased(keyEvent(KeyEvent.KEY_RELEASED, keyCode, keyChar));
     }
 
+    /**
+     * One event of a key on the player's keyboard. A key that goes down again without coming up is a held key's repeat.
+     *
+     * @param key "space", a digit, or "numpad" and a digit.
+     */
+    public Map<String, Object> keyEvent(String key, boolean down) {
+        String digit = key == null ? "" : key.replaceFirst("^numpad", "");
+        int keyCode;
+        char keyChar;
+        if ("space".equals(key)) {
+            keyCode = KeyEvent.VK_SPACE;
+            keyChar = ' ';
+        } else if (digit.matches("[0-9]")) {
+            keyChar = digit.charAt(0);
+            keyCode = (digit.equals(key) ? KeyEvent.VK_0 : KeyEvent.VK_NUMPAD0) + keyChar - '0';
+        } else {
+            throw new IllegalArgumentException("no key \"" + key + "\"");
+        }
+        if (down) {
+            Game.keyFocusListener.keyPressed(keyEvent(KeyEvent.KEY_PRESSED, keyCode, keyChar));
+        } else {
+            Game.keyFocusListener.keyReleased(keyEvent(KeyEvent.KEY_RELEASED, keyCode, keyChar));
+        }
+        Map<String, Object> result = Json.object();
+        result.put("key", key);
+        result.put("down", down);
+        result.put("chatInput", ChatBox.chatboxInput);
+        result.put("prompt", ChatBox.inputType == 0 ? null : ChatBox.inputMessage);
+        return result;
+    }
+
     private static KeyEvent keyEvent(int id, int keyCode, char keyChar) {
         return new KeyEvent(Game.gameCanvas, id, 0L, 0, keyCode, keyChar);
     }
@@ -692,8 +724,9 @@ public final class Interaction {
                         }
                     }
                 } else {
-                    addProjected(points, 0, fineY, fineX);
-                    addProjected(points, 10, fineY, fineX);
+                    int raised = ref.kind == EntityRef.Kind.GROUND ? raisedBy(localX, localY) : 0;
+                    addProjected(points, raised, fineY, fineX);
+                    addProjected(points, raised + 10, fineY, fineX);
                 }
                 break;
             }
@@ -778,6 +811,14 @@ public final class Interaction {
         for (int y : new int[] {middle, (minY + middle) / 2, (middle + maxY) / 2}) {
             addProjected(points, -y, decoration.y + north, decoration.x + east);
         }
+    }
+
+    /**
+     * How far above the floor the client draws the items on a tile: the height of what they lie on, such as a table.
+     */
+    private static int raisedBy(int localX, int localY) {
+        SceneTile tile = Game.currentScene.tileArray[Player.worldLevel][localX][localY];
+        return tile == null || tile.groundItemTile == null ? 0 : tile.groundItemTile.anInt1371;
     }
 
     private static void addProjected(List<Point2d> points, int height, int fineY, int fineX) {

@@ -142,6 +142,8 @@ public final class HarnessCommands {
                 return interaction.clickMinimap(Json.intValue(request, "x", -1), Json.intValue(request, "y", -1));
             case "say":
                 return interaction.say(Json.stringValue(request, "text"));
+            case "key_event":
+                return interaction.keyEvent(Json.stringValue(request, "key"), Json.intValue(request, "down", 0) != 0);
             case "key":
                 return key(Json.intValue(request, "code", -1), Json.intValue(request, "down", 0) != 0);
             case "deliver":

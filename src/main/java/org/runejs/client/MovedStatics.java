@@ -10,6 +10,7 @@ import org.runejs.client.frame.Minimap;
 import org.runejs.client.frame.ScreenController;
 import org.runejs.client.frame.ScreenMode;
 import org.runejs.client.frame.tab.parts.TabParts;
+import org.runejs.client.input.KeyFocusListener;
 import org.runejs.client.input.MouseHandler;
 import org.runejs.client.io.Buffer;
 import org.runejs.client.media.Rasterizer;
@@ -646,6 +647,7 @@ public class MovedStatics {
                 return false;
             anInt2854 = anIntArray2113[anInt1389];
             anInt1388 = anIntArray2764[anInt1389];
+            KeyFocusListener.lastKeyWasRepeat = KeyFocusListener.keyRepeats[anInt1389];
             anInt1389 = anInt1389 + 1 & 0x7f;
             return true;
         }

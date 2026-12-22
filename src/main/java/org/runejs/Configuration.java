@@ -162,6 +162,7 @@ public class Configuration {
             PASSWORD = String.valueOf(getOrDefault(login, "password", (Object) PASSWORD));
             ROOFS_ENABLED = getOrDefault(game, "roofsEnabled", ROOFS_ENABLED);
             SHIFT_CLICK_MODIFIER = getOrDefault(game, "shiftClickModifier", SHIFT_CLICK_MODIFIER);
+            DIALOGUE_KEYS = getOrDefault(game, "dialogueKeys", DIALOGUE_KEYS);
             SOUND_MUTED = getOrDefault(game, "soundMuted", SOUND_MUTED);
             FREE_TELEPORTS = getOrDefault(game, "freeTeleports", FREE_TELEPORTS);
             DEBUG_CONTEXT = getOrDefault(game, "debugContextMenu", DEBUG_CONTEXT);
@@ -225,6 +226,7 @@ public class Configuration {
         Map<String, Object> game = new HashMap<>();
         game.put("roofsEnabled", ROOFS_ENABLED);
         game.put("shiftClickModifier", SHIFT_CLICK_MODIFIER);
+        game.put("dialogueKeys", DIALOGUE_KEYS);
         game.put("freeTeleports", FREE_TELEPORTS);
         game.put("debugContextMenu", DEBUG_CONTEXT);
         game.put("soundMuted", SOUND_MUTED);
@@ -333,6 +335,11 @@ public class Configuration {
      * will be prioritized.
      */
     public static boolean SHIFT_CLICK_MODIFIER = true;
+
+    /**
+     * Space and digits answer the dialogues in the chatbox. Ours, not the game's of 2006.
+     */
+    public static boolean DIALOGUE_KEYS = true;
 
     /**
      * Always light up teleports

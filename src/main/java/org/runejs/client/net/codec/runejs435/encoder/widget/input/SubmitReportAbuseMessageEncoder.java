@@ -13,6 +13,7 @@ public class SubmitReportAbuseMessageEncoder implements MessageEncoder<SubmitRep
         buffer.putLongBE(message.name);
         buffer.putByte(message.reason);
         buffer.putByte(message.mutePlayer ? 1 : 0);
-        return null;
+
+        return buffer;
     }
 }

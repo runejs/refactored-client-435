@@ -11,6 +11,7 @@ import org.runejs.client.chat.ChatColorEffect;
 import org.runejs.client.chat.ChatShapeEffect;
 import org.runejs.client.frame.ChatBox;
 import org.runejs.client.frame.console.Console;
+import org.runejs.client.input.DialogueKeys;
 import org.runejs.client.input.KeyFocusListener;
 import org.runejs.client.input.MouseHandler;
 import org.runejs.client.io.Buffer;
@@ -1134,17 +1135,7 @@ public class GameInterface extends CachedNode {
                         }
                     }
                     if(action == 42) {
-                        GameInterface gameInterface = getInterface(i_10_);
-                        boolean bool = true;
-                        if(gameInterface.contentType > 0) {
-                            bool = method166((byte) 88, gameInterface);
-                        }
-                        if(bool) {
-                            int widgetId = (i_10_ >> 16) & 0xFFFF;
-                            int childId = i_10_ & 0xFFFF;
-
-                            OutgoingPackets.sendMessage(new ClickWidgetButtonOutboundMessage(widgetId, childId));
-                        }
+                        clickButton(i_10_);
                     }
                     if(action == ActionRowType.INTERACT_WITH_ITEM_ON_V2_WIDGET_OPTION_3.getId()) {
                         int widgetId = (i_10_ >> 16) & 0xFFFF;
@@ -1417,8 +1408,7 @@ public class GameInterface extends CachedNode {
                         closeAllWidgets();
                     }
                     if(action == 54 && MovedStatics.lastContinueTextWidgetId == -1) { // Click to continue
-                        sendPleaseWaitOptionClick(0, i_10_);
-                        MovedStatics.lastContinueTextWidgetId = i_10_;
+                        continueDialogue(i_10_);
                     }
                     if(action == ActionRowType.INTERACT_WITH_ITEM_ON_V2_WIDGET_OPTION_4.getId()) {
                         int widgetId = (i_10_ >> 16) & 0xFFFF;
@@ -1994,6 +1984,8 @@ public class GameInterface extends CachedNode {
                     ChatBox.inputMessage = ChatBox.inputMessage + (char) MovedStatics.anInt1388;
                     ChatBox.redrawChatbox = true;
                 }
+            } else if(DialogueKeys.take(MovedStatics.anInt1388, KeyFocusListener.lastKeyWasRepeat)) {
+                // Used by the dialogue, and not typed
             } else if(chatboxInterfaceId == -1 && fullscreenInterfaceId == -1) {
                 if(MovedStatics.anInt2854 == 85 && ChatBox.chatboxInput.length() > 0) {
                     ChatBox.chatboxInput = ChatBox.chatboxInput.substring(0, ChatBox.chatboxInput.length() - 1);
@@ -2274,6 +2266,20 @@ ChatBox.tradeMode
             gameScreenInterfaceId = -1;
             MovedStatics.lastContinueTextWidgetId = -1;
         }
+    }
+
+    /** A click on a plain button (type 1), given its component id. */
+    public static void clickButton(int id) {
+        GameInterface gameInterface = getInterface(id);
+        if(gameInterface.contentType <= 0 || method166((byte) 88, gameInterface)) {
+            OutgoingPackets.sendMessage(new ClickWidgetButtonOutboundMessage((id >> 16) & 0xFFFF, id & 0xFFFF));
+        }
+    }
+
+    /** A click on a page button (type 6): it reads "Please wait..." and takes no other until the server answers. */
+    public static void continueDialogue(int id) {
+        sendPleaseWaitOptionClick(0, id);
+        MovedStatics.lastContinueTextWidgetId = id;
     }
 
     public static void sendPleaseWaitOptionClick(int option, int interfaceData) {
