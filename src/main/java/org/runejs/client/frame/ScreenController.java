@@ -344,16 +344,15 @@ public class ScreenController {
             return;
         }
 
-        // Handle interface actions for permanent chat box widget. Takes precedence over regular chat box widgets
-        if (ChatBox.dialogueId != -1) {
-            MovedStatics.handleInterfaceActions(GameInterfaceArea.PERMANENT_CHAT_BOX_WIDGET, x, y, minX, minY, maxX, maxY, ChatBox.dialogueId);
-            return;
-        }
-
-        // Handle interface actions for regular chat box widget
+        // The box drawn on top takes the click: a dialogue open over a permanent one, as ChatBox draws them
         if (GameInterface.chatboxInterfaceId != -1) {
             MovedStatics.handleInterfaceActions(GameInterfaceArea.CHAT_AREA, x, y, minX, minY, maxX, maxY, GameInterface.chatboxInterfaceId);
             return;
+        }
+
+        // The permanent box, with nothing over it
+        if (ChatBox.dialogueId != -1) {
+            MovedStatics.handleInterfaceActions(GameInterfaceArea.PERMANENT_CHAT_BOX_WIDGET, x, y, minX, minY, maxX, maxY, ChatBox.dialogueId);
         }
     }
 
