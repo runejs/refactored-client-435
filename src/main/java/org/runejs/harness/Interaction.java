@@ -692,8 +692,9 @@ public final class Interaction {
                         }
                     }
                 } else {
-                    addProjected(points, 0, fineY, fineX);
-                    addProjected(points, 10, fineY, fineX);
+                    int raised = ref.kind == EntityRef.Kind.GROUND ? raisedBy(localX, localY) : 0;
+                    addProjected(points, raised, fineY, fineX);
+                    addProjected(points, raised + 10, fineY, fineX);
                 }
                 break;
             }
@@ -778,6 +779,14 @@ public final class Interaction {
         for (int y : new int[] {middle, (minY + middle) / 2, (middle + maxY) / 2}) {
             addProjected(points, -y, decoration.y + north, decoration.x + east);
         }
+    }
+
+    /**
+     * How far above the floor the client draws the items on a tile: the height of what they lie on, such as a table.
+     */
+    private static int raisedBy(int localX, int localY) {
+        SceneTile tile = Game.currentScene.tileArray[Player.worldLevel][localX][localY];
+        return tile == null || tile.groundItemTile == null ? 0 : tile.groundItemTile.anInt1371;
     }
 
     private static void addProjected(List<Point2d> points, int height, int fineY, int fineX) {
